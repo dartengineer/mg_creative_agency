@@ -25,6 +25,11 @@ function sign(value: string) {
   return createHmac("sha256", secret()).update(value).digest("base64url");
 }
 
+/** HMAC for other signed tokens (upload tickets, local file links). Domain-separated from session cookies. */
+export function signToken(purpose: string, value: string) {
+  return sign(`${purpose}:${value}`);
+}
+
 function safeEqual(a: string, b: string) {
   const ab = Buffer.from(a);
   const bb = Buffer.from(b);

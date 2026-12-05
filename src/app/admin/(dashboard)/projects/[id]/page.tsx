@@ -33,6 +33,7 @@ import { MessageList } from "@/components/Messages";
 import { MessageComposer } from "@/components/MessageComposer";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { ProjectDetailsForm } from "@/components/ProjectForms";
+import { FilesPanel, TeamDeliverables, TeamTasks } from "@/components/delivery/ProjectDelivery";
 
 export default async function AdminProjectPage({ params, searchParams }: PageProps<"/admin/projects/[id]">) {
   const me = await requireStaff();
@@ -169,6 +170,10 @@ export default async function AdminProjectPage({ params, searchParams }: PagePro
               <button className="rounded-xl bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-600">Add</button>
             </form>
           </section>
+
+          <TeamDeliverables project={project} me={me} />
+          <TeamTasks project={project} me={me} team={everyone.filter((u) => isStaff(u) && u.status === "active").map((u) => ({ id: u.id, name: u.name }))} />
+          <FilesPanel project={project} me={me} />
 
           {fin && (
             <section className="rounded-3xl bg-white ring-1 ring-black/5">

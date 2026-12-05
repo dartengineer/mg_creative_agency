@@ -34,6 +34,8 @@ Built with Next.js (App Router, TypeScript) + Tailwind CSS, with Supabase (Postg
 | `/portal/quotes/[id]` | Client reviews a quotation and accepts it (typed name + agreement) or requests changes |
 | `/portal/invoices/[id]` | Client pays with Paystack, or pays by bank transfer and clicks "I have sent the payment" |
 | `/print/quote|invoice|receipt/[id]` | Clean printable documents (Print → Save as PDF) |
+| `/admin/tasks` | Tasks: my tasks, all open (managers), overdue, done. Tasks are created on the project page |
+| `/files/preview|final|file/[id]` | Every file download goes through here: permission check, then a short-lived signed link (final files: 2 minutes) |
 
 ### Payment workflow (brief §7)
 
@@ -45,6 +47,27 @@ Built with Next.js (App Router, TypeScript) + Tailwind CSS, with Supabase (Postg
 4. When the deposit is confirmed: receipt issued, project moves *Awaiting Deposit → Scheduled*, "Deposit received" milestone ticked.
 5. When the work is ready, admin clicks **Issue balance invoice** → project moves to *Awaiting Balance*. Same payment steps.
 6. Every step is recorded in the project's activity log. Repeated Paystack notifications never double-count a payment.
+
+### Delivery workflow (brief §7.1, §8)
+
+1. On the project page, add **deliverables** (e.g. "Primary logo"). Staff assigned to the project upload versions.
+2. Each version has a **clean final file** (private) and a **watermarked preview**. Images get the
+   "MG CREATIVE AGENCY · PREVIEW · <project ref>" watermark burned into the pixels automatically.
+   Videos are watermarked automatically only where the server has ffmpeg (local / self-hosted) — **on Vercel
+   there's no ffmpeg**, so export the preview video with the watermark from your editing software, upload it as the
+   preview and tick the confirmation box. PDFs and other files: upload a watermarked preview yourself.
+3. A manager checks it (internal review) → **Approve internally & send to client** or **Return to the team**.
+4. The client sees only the preview: **Approve**, or **Request changes** with notes and reference files.
+   Rounds used are counted against the revisions in the accepted quotation.
+5. **Release final file** (managers only) unlocks once the client has approved **and** the money is in
+   (every invoice paid, nothing left uninvoiced, no transfer notice waiting). The server re-checks this.
+   A Super Administrator can override with a written reason. Releases and client downloads go in the activity log.
+6. When every deliverable is released, the project moves to *Completed*.
+
+Uploads go straight from the browser to storage (private Supabase bucket `project-files`), so large files
+don't pass through Vercel. Limit: `MAX_UPLOAD_MB` (default 50 — Supabase's free plan caps files at 50 MB;
+on a paid plan raise it under Storage → Settings, then raise `MAX_UPLOAD_MB`). Project **Files** hold client
+references, files shared with the client, and team-only working files.
 
 All amounts are stored in kobo. Bank details, VAT, deposit %, terms and the business details printed on documents
 are in `billing` in **`src/lib/site.ts`** (marked `CONFIRM`). The bank-transfer option is hidden until an account number is set.
@@ -79,11 +102,13 @@ Without Supabase configured, applications are saved to `.data/store.json` (dev o
 1. Create a project at supabase.com.
 2. SQL Editor → paste and run `supabase/schema.sql` (safe to re-run; it skips existing tables).
    Already set up earlier? Run only the migrations you haven't run yet, in order:
-   `002_leads.sql` (leads), `003_accounts_projects.sql` (accounts, projects, messages), `004_billing.sql` (quotes, invoices, payments).
+   `002_leads.sql` (leads), `003_accounts_projects.sql` (accounts, projects, messages), `004_billing.sql` (quotes, invoices, payments),
+   `005_delivery.sql` (deliverables, files, tasks, and the private `project-files` storage bucket).
 3. Copy `.env.example` to `.env.local` and fill in:
    - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (Project Settings → API)
    - `ADMIN_PASSWORD` — the one-time setup key for `/setup` (no longer a shared login)
    - `SESSION_SECRET` — 32+ random characters
+   - `MAX_UPLOAD_MB` — optional, default 50
    - `PAYSTACK_SECRET_KEY` — optional; `sk_test_…` to test, `sk_live_…` to go live (Paystack → Settings → API Keys & Webhooks).
      Also set the **webhook URL** there to `https://<your-domain>/api/paystack/webhook`.
 4. Restart `npm run dev`. The "Local dev storage" badge in the admin header disappears once Supabase is in use.
@@ -103,7 +128,6 @@ second-preference toggle) are placeholders awaiting the agency's decisions (brie
 ## Not yet built (next steps)
 
 - Confirmation emails + admin notifications for leads and applications (brief §13)
-- Project file uploads, watermarked previews and release after payment (Phase 4)
 - File uploads on the project brief (currently links only)
 - Emailing invite/reset links and message notifications automatically (needs an email provider)
 - Moving accepted applicants into team/onboarding records

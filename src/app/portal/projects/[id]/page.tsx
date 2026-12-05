@@ -10,6 +10,7 @@ import { naira } from "@/lib/money";
 import { MessageList } from "@/components/Messages";
 import { MessageComposer } from "@/components/MessageComposer";
 import { AutoRefresh } from "@/components/AutoRefresh";
+import { ClientDeliverables, FilesPanel } from "@/components/delivery/ProjectDelivery";
 
 export default async function PortalProject({ params }: PageProps<"/portal/projects/[id]">) {
   const me = await requireUser(["client"]);
@@ -53,6 +54,8 @@ export default async function PortalProject({ params }: PageProps<"/portal/proje
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-6">
+        <ClientDeliverables project={project} />
         <section className="rounded-3xl bg-white ring-1 ring-black/5">
           <div className="border-b border-black/5 px-6 py-4">
             <h2 className="font-display text-lg font-semibold text-brand-900">Messages</h2>
@@ -65,6 +68,8 @@ export default async function PortalProject({ params }: PageProps<"/portal/proje
             <MessageComposer projectId={project.id} placeholder="Write a message… (Ctrl+Enter to send)" />
           </div>
         </section>
+        <FilesPanel project={project} me={me} />
+        </div>
 
         <aside className="space-y-6">
           <section className="rounded-3xl bg-white p-6 ring-1 ring-black/5">
@@ -159,10 +164,6 @@ export default async function PortalProject({ params }: PageProps<"/portal/proje
             )}
           </section>
 
-          <section className="rounded-3xl border border-dashed border-black/10 p-6">
-            <h2 className="font-display text-base font-semibold text-brand-900">Deliverables</h2>
-            <p className="mt-1 text-sm text-ink/55">Previews and your final files will appear here.</p>
-          </section>
         </aside>
       </div>
     </div>
