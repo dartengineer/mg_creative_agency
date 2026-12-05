@@ -1,4 +1,4 @@
-import { isAdmin } from "@/lib/auth";
+import { userWithRole } from "@/lib/auth";
 import { leadsDb } from "@/lib/db";
 import { LEAD_STATUS_LABELS } from "@/lib/leads";
 import { getService } from "@/lib/site";
@@ -10,7 +10,7 @@ function cell(v: string | null | undefined) {
 }
 
 export async function GET(request: Request) {
-  if (!(await isAdmin())) return new Response("Unauthorized", { status: 401 });
+  if (!(await userWithRole(["super_admin", "admin"]))) return new Response("Unauthorized", { status: 401 });
   const sp = new URL(request.url).searchParams;
   const leads = await leadsDb.list({
     q: sp.get("q") ?? undefined,

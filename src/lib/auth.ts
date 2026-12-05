@@ -1,31 +1,24 @@
 import "server-only";
+import { cache } from "react";
 import { createHmac, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { configProblems, env, isProd } from "./env";
+import { env, isProd } from "./env";
+import { STAFF_ROLES, isStaff, toSafe, users, type Role, type SafeUser } from "./users";
 
 /**
- * Minimal admin auth for the recruitment dashboard: a single shared password
- * (ADMIN_PASSWORD) and an HMAC-signed, httpOnly session cookie.
- * Replace with Supabase Auth + roles when staff accounts are built (brief §10).
+ * Account sessions for staff and clients.
+ * Cookie = userId.sessionVersion.expiry.signature (HMAC-SHA256 with SESSION_SECRET).
+ * Bumping a user's session_version signs them out everywhere.
  */
-const COOKIE = "mg_admin";
-const MAX_AGE = 60 * 60 * 8; // 8 hours
-
-const DEV_PASSWORD = "mg-admin";
+const COOKIE = "mg_session";
+const MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
 function secret() {
   const s = env.sessionSecret;
   if (s && s.length >= 32) return s;
   if (isProd) throw new Error("SESSION_SECRET must be set (32+ characters) in production.");
   return "dev-only-insecure-session-secret-change-me";
-}
-
-export function adminPassword() {
-  const p = env.adminPassword;
-  if (p) return p;
-  if (isProd) throw new Error("ADMIN_PASSWORD must be set in production.");
-  return DEV_PASSWORD;
 }
 
 function sign(value: string) {
@@ -38,15 +31,16 @@ function safeEqual(a: string, b: string) {
   return ab.length === bb.length && timingSafeEqual(ab, bb);
 }
 
-export function checkPassword(input: string) {
-  // Compare HMACs so the comparison is constant-time regardless of length.
-  return safeEqual(sign(`pw:${input}`), sign(`pw:${adminPassword()}`));
+/** The key needed on /setup to create the first Super Administrator. */
+export function setupKey() {
+  if (env.adminPassword) return env.adminPassword;
+  return isProd ? null : "mg-admin";
 }
 
-export async function createSession() {
-  const expires = Date.now() + MAX_AGE * 1000;
-  const value = `${expires}.${sign(`session:${expires}`)}`;
-  (await cookies()).set(COOKIE, value, {
+export async function startSession(user: { id: string; session_version: number }) {
+  const exp = Date.now() + MAX_AGE * 1000;
+  const payload = `${user.id}.${user.session_version}.${exp}`;
+  (await cookies()).set(COOKIE, `${payload}.${sign(payload)}`, {
     httpOnly: true,
     secure: isProd,
     sameSite: "lax",
@@ -55,22 +49,50 @@ export async function createSession() {
   });
 }
 
-export async function destroySession() {
+export async function endSession() {
   (await cookies()).delete(COOKIE);
 }
 
-export async function isAdmin() {
+/** The signed-in user, or null. Cached for the duration of one request. */
+export const getCurrentUser = cache(async (): Promise<SafeUser | null> => {
   const value = (await cookies()).get(COOKIE)?.value;
-  if (configProblems().length) return false;
-  if (!value) return false;
-  const [expires, sig] = value.split(".");
-  if (!expires || !sig || Number(expires) < Date.now()) return false;
-  return safeEqual(sig, sign(`session:${expires}`));
+  if (!value) return null;
+  const parts = value.split(".");
+  if (parts.length !== 4) return null;
+  const [id, ver, exp, sig] = parts;
+  let valid = false;
+  try {
+    valid = safeEqual(sig, sign(`${id}.${ver}.${exp}`));
+  } catch {
+    return null; // misconfigured secret
+  }
+  if (!valid || Number(exp) < Date.now()) return null;
+  const user = await users.get(id);
+  if (!user || user.status !== "active" || String(user.session_version) !== ver) return null;
+  return toSafe(user);
+});
+
+export function homeFor(user: { role: Role }) {
+  return isStaff(user) ? "/admin" : "/portal";
 }
 
-/** Call at the top of every admin page, server action and route handler. */
-export async function requireAdmin() {
-  if (!(await isAdmin())) redirect("/admin/login");
+/** Require a signed-in user, optionally with one of the given roles. Redirects otherwise. */
+export async function requireUser(roles?: readonly Role[]): Promise<SafeUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (roles && !roles.includes(user.role)) redirect(homeFor(user));
+  return user;
+}
+
+export const requireStaff = () => requireUser(STAFF_ROLES);
+/** Super admins and admins (leads, recruitment, clients, all projects). */
+export const requireManager = () => requireUser(["super_admin", "admin"]);
+export const requireSuperAdmin = () => requireUser(["super_admin"]);
+
+/** For route handlers: returns the user if they have one of the roles, else null (no redirect). */
+export async function userWithRole(roles: readonly Role[]) {
+  const user = await getCurrentUser();
+  return user && roles.includes(user.role) ? user : null;
 }
 
 // Simple in-memory login throttle (per server instance).
@@ -83,5 +105,5 @@ export function loginThrottled(key: string) {
     return false;
   }
   entry.count++;
-  return entry.count > 8;
+  return entry.count > 10;
 }

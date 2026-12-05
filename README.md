@@ -22,6 +22,24 @@ Built with Next.js (App Router, TypeScript) + Tailwind CSS, with Supabase (Postg
 | `/admin/leads`, `/admin/leads/[id]` | Lead pipeline (New → Contacted → Qualified → Proposal Sent → Won/Lost), notes, CSV export |
 | `/admin/applications` | Internship applications: stats, filters, search, CSV export |
 | `/admin/applications/[id]` | Full applicant profile: answers, status changes, interview date, internal notes |
+| `/admin/clients`, `/admin/clients/[id]` | Client accounts: create (or convert from a lead), portal access links, disable/enable |
+| `/admin/projects`, `/admin/projects/new`, `/admin/projects/[id]` | Client projects (`MGJ-…`): status, milestones/progress, team, client conversation + internal team notes, activity log, archive |
+| `/admin/team` | Super Administrator only: invite staff, change roles, reset/disable team accounts |
+| `/admin/account` | Your profile and password |
+| `/login`, `/setup`, `/invite/[token]` | Sign in for everyone (staff → `/admin`, clients → `/portal`); one-time first-admin setup; set password from an invite/reset link |
+| `/portal`, `/portal/projects/[id]`, `/portal/account` | Client portal: projects grouped Active / Awaiting feedback / Completed / Archived, timeline, messages with the team |
+
+### Roles
+
+| Role | Can see |
+| --- | --- |
+| Super Administrator | Everything, including Team management |
+| Management / Admin | Leads, clients, all projects, recruitment |
+| Staff / Intern | Only projects they're assigned to (incl. internal notes) |
+| Client | Only their own projects in `/portal` — never internal notes or the "Internal Review" status |
+
+There's no email service yet, so invites and password resets are **one-time links** shown to the admin
+(copy, WhatsApp or email them yourself). Links expire after 7 days and stop working once used.
 
 ## Run it locally
 
@@ -30,8 +48,9 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000/careers. Admin is at http://localhost:3000/admin — in development,
-with no `ADMIN_PASSWORD` set, the password is `mg-admin`.
+Open http://localhost:3000. The first time, go to http://localhost:3000/setup to create the
+first Super Administrator — the setup key is your `ADMIN_PASSWORD` (`mg-admin` in development if unset).
+After that, everyone signs in at `/login` and `/setup` is closed.
 
 Without Supabase configured, applications are saved to `.data/store.json` (dev only, git-ignored).
 
@@ -39,10 +58,11 @@ Without Supabase configured, applications are saved to `.data/store.json` (dev o
 
 1. Create a project at supabase.com.
 2. SQL Editor → paste and run `supabase/schema.sql` (safe to re-run; it skips existing tables).
-   Already set up before the leads feature? Just run `supabase/migrations/002_leads.sql`.
+   Already set up earlier? Run only the migrations you haven't run yet, in order:
+   `002_leads.sql` (leads), `003_accounts_projects.sql` (accounts, projects, messages).
 3. Copy `.env.example` to `.env.local` and fill in:
    - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (Project Settings → API)
-   - `ADMIN_PASSWORD` — the recruitment team's password
+   - `ADMIN_PASSWORD` — the one-time setup key for `/setup` (no longer a shared login)
    - `SESSION_SECRET` — 32+ random characters
 4. Restart `npm run dev`. The "Local dev storage" badge in the admin header disappears once Supabase is in use.
 
@@ -61,8 +81,9 @@ second-preference toggle) are placeholders awaiting the agency's decisions (brie
 ## Not yet built (next steps)
 
 - Confirmation emails + admin notifications for leads and applications (brief §13)
-- Converting leads into clients/projects, quotations (Phase 2–3)
+- Quotations, invoices and Paystack payments (Phase 3)
+- Project file uploads, watermarked previews and release after payment (Phase 4)
 - File uploads on the project brief (currently links only)
-- Individual staff logins with roles (Supabase Auth) — currently one shared admin password
+- Emailing invite/reset links and message notifications automatically (needs an email provider)
 - Moving accepted applicants into team/onboarding records
-- The rest of the public site, client portal, payments, etc.
+- Agency email & phone in `src/lib/site.ts` (still `CONFIRM` placeholders)

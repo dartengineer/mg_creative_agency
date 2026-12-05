@@ -1,3 +1,4 @@
+import { requireManager } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
@@ -16,6 +17,7 @@ import type { Application, ApplicationNote } from "@/lib/db";
 import { addNote, saveInterview, updateStatus } from "../../../actions";
 
 export default async function ApplicationDetail({ params }: PageProps<"/admin/applications/[id]">) {
+  await requireManager();
   const { id } = await params;
   let app: Application | null, notes: ApplicationNote[];
   try {
@@ -116,10 +118,7 @@ export default async function ApplicationDetail({ params }: PageProps<"/admin/ap
             <form action={addNote} className="space-y-2">
               <input type="hidden" name="id" value={app.id} />
               <textarea name="body" rows={3} required placeholder="Add a note, interview feedback or assessment…" className={`${inputCls} resize-y`} />
-              <div className="flex gap-2">
-                <input name="author" placeholder="Your name" className={`${inputCls} flex-1`} />
-                <button className="rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-600">Add</button>
-              </div>
+              <button className="w-full rounded-xl bg-brand-700 py-2.5 text-sm font-semibold text-white hover:bg-brand-600">Add note</button>
             </form>
             <ul className="mt-5 space-y-3">
               {notes.length === 0 && <li className="text-sm text-ink/40">No notes yet.</li>}

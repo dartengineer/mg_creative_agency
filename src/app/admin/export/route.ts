@@ -1,4 +1,4 @@
-import { isAdmin } from "@/lib/auth";
+import { userWithRole } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { STATUS_LABELS, commonQuestions, departments, getDepartment } from "@/lib/internship";
 import type { AnswerValue } from "@/lib/validation";
@@ -11,7 +11,7 @@ function cell(v: AnswerValue | null | undefined) {
 }
 
 export async function GET(request: Request) {
-  if (!(await isAdmin())) return new Response("Unauthorized", { status: 401 });
+  if (!(await userWithRole(["super_admin", "admin"]))) return new Response("Unauthorized", { status: 401 });
 
   const sp = new URL(request.url).searchParams;
   const apps = await db.list({

@@ -12,11 +12,13 @@ import { applyFilters, applyLeadFilters } from "./filter";
  */
 const FILE = path.join(process.cwd(), ".data", "store.json");
 
-type Shape = { applications: Application[]; notes: ApplicationNote[]; leads: Lead[]; leadNotes: LeadNote[] };
+type Shape = { applications: Application[]; notes: ApplicationNote[]; leads: Lead[]; leadNotes: LeadNote[] } & {
+  [table: string]: unknown[];
+};
 
 let queue: Promise<unknown> = Promise.resolve();
 
-async function read(): Promise<Shape> {
+export async function read(): Promise<Shape> {
   try {
     const data = JSON.parse(await fs.readFile(FILE, "utf8")) as Partial<Shape>;
     return { applications: [], notes: [], leads: [], leadNotes: [], ...data };
@@ -26,7 +28,7 @@ async function read(): Promise<Shape> {
 }
 
 /** Serialises read-modify-write cycles so concurrent submissions don't clobber each other. */
-function mutate<T>(fn: (data: Shape) => T): Promise<T> {
+export function mutate<T>(fn: (data: Shape) => T): Promise<T> {
   const run = queue.then(async () => {
     const data = await read();
     const result = fn(data);

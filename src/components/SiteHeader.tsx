@@ -36,6 +36,12 @@ export function SiteHeader({ variant = "solid" }: { variant?: "overlay" | "solid
         </div>
         <div className="flex items-center gap-2">
           <Link
+            href="/login"
+            className={`hidden rounded-full px-4 py-2 text-sm font-semibold transition md:inline-flex ${overlay ? "text-white/85 hover:text-white" : "text-ink/70 hover:text-ink"}`}
+          >
+            Client login
+          </Link>
+          <Link
             href="/start-a-project"
             className={`hidden rounded-full px-4 py-2 text-sm font-semibold shadow-sm transition sm:inline-flex ${
               overlay ? "bg-white text-brand-800 hover:bg-sun-300" : "bg-brand-700 text-white hover:bg-brand-600"
@@ -69,6 +75,9 @@ export function SiteHeader({ variant = "solid" }: { variant?: "overlay" | "solid
               {item.label}
             </Link>
           ))}
+          <Link href="/login" onClick={() => setOpen(false)} className="block rounded-xl px-4 py-3 font-medium text-ink/80 hover:bg-paper">
+            Client login
+          </Link>
           <Link
             href="/start-a-project"
             onClick={() => setOpen(false)}

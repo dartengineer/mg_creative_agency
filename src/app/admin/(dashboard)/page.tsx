@@ -1,3 +1,6 @@
+import { redirect } from "next/navigation";
+import { requireStaff } from "@/lib/auth";
+import { isManager } from "@/lib/users";
 import Link from "next/link";
 import { db, leadsDb, type Application, type Lead } from "@/lib/db";
 import { getDepartment } from "@/lib/internship";
@@ -7,6 +10,8 @@ import { LeadStatusBadge, StatusBadge } from "@/components/StatusBadge";
 import { SetupError } from "@/components/SetupError";
 
 export default async function OverviewPage() {
+  const user = await requireStaff();
+  if (!isManager(user)) redirect("/admin/projects");
   const [leadsRes, appsRes] = await Promise.allSettled([leadsDb.list(), db.list()]);
   const leads: Lead[] = leadsRes.status === "fulfilled" ? leadsRes.value : [];
   const apps: Application[] = appsRes.status === "fulfilled" ? appsRes.value : [];

@@ -1,3 +1,4 @@
+import { requireManager } from "@/lib/auth";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { APPLICATION_STATUSES, STATUS_LABELS, departments, getDepartment } from "@/lib/internship";
@@ -11,6 +12,7 @@ function param(v: string | string[] | undefined) {
 }
 
 export default async function ApplicationsPage({ searchParams }: PageProps<"/admin/applications">) {
+  await requireManager();
   const sp = await searchParams;
   const filters = {
     q: param(sp.q),

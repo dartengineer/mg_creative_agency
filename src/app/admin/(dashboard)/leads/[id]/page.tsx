@@ -1,3 +1,4 @@
+import { requireManager } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { leadsDb, type Lead, type LeadNote } from "@/lib/db";
@@ -8,8 +9,12 @@ import { LeadStatusBadge } from "@/components/StatusBadge";
 import { SetupError } from "@/components/SetupError";
 import { Linkify } from "@/components/Linkify";
 import { addLeadNote, updateLeadStatus } from "../../../actions";
+import { findUserByEmail } from "@/lib/users";
+import { projects } from "@/lib/projects";
+import { NewClientForm } from "@/components/AccountForms";
 
 export default async function LeadDetail({ params }: PageProps<"/admin/leads/[id]">) {
+  await requireManager();
   const { id } = await params;
   let lead: Lead | null, notes: LeadNote[];
   try {
@@ -20,6 +25,8 @@ export default async function LeadDetail({ params }: PageProps<"/admin/leads/[id
     return <SetupError error={error} />;
   }
   if (!lead) notFound();
+  const existingClient = await findUserByEmail(lead.email);
+  const [linkedProject] = await projects.find({ lead_id: lead.id });
 
   const wa = lead.phone.replace(/[^\d]/g, "").replace(/^0/, "234");
   const subject = lead.type === "project" ? `Your project brief (${lead.reference})` : `Re: ${lead.subject} (${lead.reference})`;
@@ -92,6 +99,28 @@ export default async function LeadDetail({ params }: PageProps<"/admin/leads/[id
         </section>
 
         <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+          <section className="rounded-3xl bg-brand-900 p-6 text-white">
+            <h2 className="font-display text-base font-semibold">Convert to client project</h2>
+            {linkedProject ? (
+              <p className="mt-2 text-sm text-white/70">
+                Converted to{" "}
+                <Link href={`/admin/projects/${linkedProject.id}`} className="font-semibold text-sun-300 underline underline-offset-2">{linkedProject.reference}</Link>.
+              </p>
+            ) : existingClient && existingClient.role !== "client" ? (
+              <p className="mt-2 text-sm text-white/70">This email belongs to a team account, so it can&apos;t be used for a client.</p>
+            ) : (
+              <>
+                {!existingClient && <p className="mt-2 text-sm text-white/70">Step 1: create their client account. Step 2: create the project.</p>}
+                <div className="mt-4 rounded-2xl bg-white p-4 text-ink">
+                  <NewClientForm
+                    compact
+                    lead={{ id: lead.id, name: lead.name, email: lead.email, phone: lead.phone, company: lead.company }}
+                    existing={existingClient ? { id: existingClient.id, name: existingClient.name } : undefined}
+                  />
+                </div>
+              </>
+            )}
+          </section>
           <section className="rounded-3xl bg-white p-6 ring-1 ring-black/5">
             <h2 className="mb-4 font-display text-base font-semibold text-brand-900">Stage</h2>
             <form action={updateLeadStatus} className="space-y-3">
@@ -103,7 +132,6 @@ export default async function LeadDetail({ params }: PageProps<"/admin/leads/[id
               </select>
               <button className={btnPrimary}>Update stage</button>
             </form>
-            <p className="mt-3 text-xs text-ink/45">Quotations and converting leads into client projects arrive in the next phase.</p>
           </section>
 
           <section className="rounded-3xl bg-white p-6 ring-1 ring-black/5">
@@ -112,10 +140,7 @@ export default async function LeadDetail({ params }: PageProps<"/admin/leads/[id
             <form action={addLeadNote} className="space-y-2">
               <input type="hidden" name="id" value={lead.id} />
               <textarea name="body" rows={3} required placeholder="e.g. Called on WhatsApp — sending proposal Friday" className={`${inputCls} resize-y`} />
-              <div className="flex gap-2">
-                <input name="author" placeholder="Your name" className={`${inputCls} flex-1`} />
-                <button className="rounded-xl bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-600">Add</button>
-              </div>
+              <button className="w-full rounded-xl bg-brand-700 py-2.5 text-sm font-semibold text-white hover:bg-brand-600">Add note</button>
             </form>
             <ul className="mt-5 space-y-3">
               {notes.length === 0 && <li className="text-sm text-ink/40">No notes yet.</li>}

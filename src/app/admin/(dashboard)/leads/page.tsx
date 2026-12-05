@@ -1,3 +1,4 @@
+import { requireManager } from "@/lib/auth";
 import Link from "next/link";
 import { leadsDb, type Lead } from "@/lib/db";
 import { LEAD_STATUSES, LEAD_STATUS_LABELS } from "@/lib/leads";
@@ -11,6 +12,7 @@ function param(v: string | string[] | undefined) {
 }
 
 export default async function LeadsPage({ searchParams }: PageProps<"/admin/leads">) {
+  await requireManager();
   const sp = await searchParams;
   const filters = {
     q: param(sp.q),

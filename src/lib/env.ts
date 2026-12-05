@@ -18,7 +18,6 @@ export const isServerless = Boolean(process.env.VERCEL);
 /** Human-readable list of missing/invalid settings that stop the admin from working. */
 export function configProblems(): string[] {
   const problems: string[] = [];
-  if (isProd && !env.adminPassword) problems.push("ADMIN_PASSWORD is not set.");
   if (isProd && env.sessionSecret.length < 32)
     problems.push(
       env.sessionSecret
