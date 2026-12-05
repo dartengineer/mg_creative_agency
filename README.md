@@ -1,18 +1,26 @@
 # MG Creative Agency — Website & Platform
 
-Phase 1 of the platform: the **Careers / Internship** page with the five tailored
-department application forms, and the **recruitment admin** area to review submissions.
+The public agency website, project enquiries (leads), the internship programme, and the
+admin area for managing leads and recruitment.
 Built with Next.js (App Router, TypeScript) + Tailwind CSS, with Supabase (Postgres) for storage.
 
 ## What's here
 
 | Route | What it does |
 | --- | --- |
+| `/` | Home: hero, featured work, services, process, careers band |
+| `/about`, `/services`, `/team` | Agency story/values, service details & deliverables, departments |
+| `/work`, `/work/[slug]` | Portfolio with service filter; case studies (brief → challenge → approach → outcome) |
+| `/start-a-project` | Structured project brief form → saved as a lead (`MGP-…` reference) |
+| `/contact` | Contact details + general enquiry form → saved as a lead (`MGC-…` reference) |
+| `/privacy` | Website privacy notice |
 | `/careers` | Internship landing page: programme overview, expectations, departments, steps, FAQ |
 | `/careers/apply` | 5-step application form (department → about you → general questions → department questions → review). Draft is auto-saved in the browser. `?department=video-editing` preselects a department |
 | `/careers/apply/success` | Confirmation with the applicant's reference number (e.g. `MGI-27-7KQ4TX`) |
 | `/careers/privacy` | Applicant privacy notice |
-| `/admin` | Password-protected dashboard: stats, filter by department/status, search, CSV export |
+| `/admin` | Overview: new leads, pipeline, new applications, recent activity, upcoming interviews |
+| `/admin/leads`, `/admin/leads/[id]` | Lead pipeline (New → Contacted → Qualified → Proposal Sent → Won/Lost), notes, CSV export |
+| `/admin/applications` | Internship applications: stats, filters, search, CSV export |
 | `/admin/applications/[id]` | Full applicant profile: answers, status changes, interview date, internal notes |
 
 ## Run it locally
@@ -30,7 +38,8 @@ Without Supabase configured, applications are saved to `.data/store.json` (dev o
 ## Connect Supabase (needed before going live)
 
 1. Create a project at supabase.com.
-2. SQL Editor → paste and run `supabase/schema.sql`.
+2. SQL Editor → paste and run `supabase/schema.sql` (safe to re-run; it skips existing tables).
+   Already set up before the leads feature? Just run `supabase/migrations/002_leads.sql`.
 3. Copy `.env.example` to `.env.local` and fill in:
    - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (Project Settings → API)
    - `ADMIN_PASSWORD` — the recruitment team's password
@@ -41,13 +50,19 @@ On Vercel, add the same four variables under Project → Settings → Environmen
 
 ## Editing content
 
-All programme details and every application question live in **`src/lib/internship.ts`**.
+- Website content (contact details, services, portfolio projects, values, budget options): **`src/lib/site.ts`**
+- Internship programme details and every application question: **`src/lib/internship.ts`**
+
+Portfolio projects are currently **SAMPLE placeholders**. Replace them with real, client-approved work;
+put images in `public/work/` and set `cover: "/work/your-image.jpg"`.
 Items marked `CONFIRM` (deadline, duration, work arrangement, commitment, stipend wording,
 second-preference toggle) are placeholders awaiting the agency's decisions (brief §20).
 
 ## Not yet built (next steps)
 
-- Confirmation email to applicants + notification to admins (brief §13)
+- Confirmation emails + admin notifications for leads and applications (brief §13)
+- Converting leads into clients/projects, quotations (Phase 2–3)
+- File uploads on the project brief (currently links only)
 - Individual staff logins with roles (Supabase Auth) — currently one shared admin password
 - Moving accepted applicants into team/onboarding records
 - The rest of the public site, client portal, payments, etc.

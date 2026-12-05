@@ -32,7 +32,7 @@ export default async function ApplicationDetail({ params }: PageProps<"/admin/ap
 
   return (
     <div className="space-y-6">
-      <Link href="/admin" className="text-sm font-medium text-ink/55 hover:text-brand-700">← All applications</Link>
+      <Link href="/admin/applications" className="text-sm font-medium text-ink/55 hover:text-brand-700">← All applications</Link>
 
       {/* Header */}
       <div className="overflow-hidden rounded-3xl bg-white ring-1 ring-black/5">

@@ -2,8 +2,8 @@ import "server-only";
 import { promises as fs } from "fs";
 import path from "path";
 import { randomUUID } from "crypto";
-import type { Application, ApplicationNote, ApplicationStore } from "./types";
-import { applyFilters } from "./filter";
+import type { Application, ApplicationNote, ApplicationStore, Lead, LeadNote, LeadStore } from "./types";
+import { applyFilters, applyLeadFilters } from "./filter";
 
 /**
  * Development-only store: keeps applications in .data/store.json.
@@ -12,15 +12,16 @@ import { applyFilters } from "./filter";
  */
 const FILE = path.join(process.cwd(), ".data", "store.json");
 
-type Shape = { applications: Application[]; notes: ApplicationNote[] };
+type Shape = { applications: Application[]; notes: ApplicationNote[]; leads: Lead[]; leadNotes: LeadNote[] };
 
 let queue: Promise<unknown> = Promise.resolve();
 
 async function read(): Promise<Shape> {
   try {
-    return JSON.parse(await fs.readFile(FILE, "utf8")) as Shape;
+    const data = JSON.parse(await fs.readFile(FILE, "utf8")) as Partial<Shape>;
+    return { applications: [], notes: [], leads: [], leadNotes: [], ...data };
   } catch {
-    return { applications: [], notes: [] };
+    return { applications: [], notes: [], leads: [], leadNotes: [] };
   }
 }
 
@@ -76,6 +77,41 @@ export const localStore: ApplicationStore = {
   async addNote(applicationId, body, author) {
     await mutate((d) => {
       d.notes.push({ id: randomUUID(), application_id: applicationId, body, author, created_at: new Date().toISOString() });
+    });
+  },
+};
+
+export const localLeadStore: LeadStore = {
+  async create(data, reference) {
+    const now = new Date().toISOString();
+    const lead: Lead = { ...data, id: randomUUID(), reference, created_at: now, updated_at: now, status: "new" };
+    return mutate((d) => {
+      if (d.leads.some((l) => l.reference === reference)) throw new Error("duplicate reference");
+      d.leads.push(lead);
+      return lead;
+    });
+  },
+  async list(filters) {
+    return applyLeadFilters((await read()).leads, filters);
+  },
+  async get(id) {
+    return (await read()).leads.find((l) => l.id === id) ?? null;
+  },
+  async update(id, patch) {
+    await mutate((d) => {
+      const lead = d.leads.find((l) => l.id === id);
+      if (!lead) throw new Error("Lead not found");
+      Object.assign(lead, patch, { updated_at: new Date().toISOString() });
+    });
+  },
+  async listNotes(leadId) {
+    return (await read()).leadNotes
+      .filter((n) => n.lead_id === leadId)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
+  },
+  async addNote(leadId, body, author) {
+    await mutate((d) => {
+      d.leadNotes.push({ id: randomUUID(), lead_id: leadId, body, author, created_at: new Date().toISOString() });
     });
   },
 };

@@ -23,8 +23,8 @@ export default async function LoginPage() {
           <Logo tone="light" href="/careers" />
         </div>
         <div className="rounded-3xl bg-white p-8 shadow-2xl shadow-black/30">
-          <h1 className="font-display text-2xl font-semibold text-brand-900">Recruitment admin</h1>
-          <p className="mt-1 text-sm text-ink/60">Sign in to review internship applications.</p>
+          <h1 className="font-display text-2xl font-semibold text-brand-900">Agency admin</h1>
+          <p className="mt-1 text-sm text-ink/60">Sign in to manage leads and recruitment.</p>
           {problems.length > 0 && (
             <div className="mt-5 rounded-xl bg-rose-50 p-4 text-sm text-rose-800 ring-1 ring-rose-200">
               <p className="font-semibold">Setup needed before you can sign in:</p>

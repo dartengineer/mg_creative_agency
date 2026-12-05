@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Logo } from "@/components/Logo";
+import { SiteHeader } from "@/components/SiteHeader";
 import { Footer } from "@/components/Footer";
 
 export const metadata: Metadata = { title: "Applicant Privacy Notice" };
@@ -32,12 +31,7 @@ const sections = [
 export default function PrivacyPage() {
   return (
     <div className="flex min-h-screen flex-col bg-paper">
-      <header className="border-b border-black/5 bg-white">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-4 sm:px-8">
-          <Logo />
-          <Link href="/careers" className="text-sm font-medium text-ink/60 hover:text-ink">← Back</Link>
-        </div>
-      </header>
+      <SiteHeader />
       <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-14 sm:px-8">
         <h1 className="font-display text-4xl font-bold tracking-tight text-brand-900">Applicant privacy notice</h1>
         <p className="mt-3 text-ink/60">How MG Creative Agency handles the information you share when applying for an internship.</p>

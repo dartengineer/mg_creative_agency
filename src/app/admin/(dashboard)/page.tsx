@@ -1,189 +1,125 @@
 import Link from "next/link";
-import { db } from "@/lib/db";
-import { APPLICATION_STATUSES, STATUS_LABELS, departments, getDepartment } from "@/lib/internship";
+import { db, leadsDb, type Application, type Lead } from "@/lib/db";
+import { getDepartment } from "@/lib/internship";
+import { getService } from "@/lib/site";
 import { formatDateTime } from "@/lib/format";
-import { StatusBadge } from "@/components/StatusBadge";
+import { LeadStatusBadge, StatusBadge } from "@/components/StatusBadge";
 import { SetupError } from "@/components/SetupError";
-import type { Application } from "@/lib/db";
 
-function param(v: string | string[] | undefined) {
-  return typeof v === "string" ? v : "";
-}
+export default async function OverviewPage() {
+  const [leadsRes, appsRes] = await Promise.allSettled([leadsDb.list(), db.list()]);
+  const leads: Lead[] = leadsRes.status === "fulfilled" ? leadsRes.value : [];
+  const apps: Application[] = appsRes.status === "fulfilled" ? appsRes.value : [];
 
-export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
-  const sp = await searchParams;
-  const filters = {
-    q: param(sp.q),
-    department: param(sp.department),
-    status: param(sp.status),
-    sort: param(sp.sort) === "oldest" ? ("oldest" as const) : ("newest" as const),
-  };
-
-  let all: Application[], apps: Application[];
-  try {
-    [all, apps] = await Promise.all([db.list(), db.list(filters)]);
-  } catch (error) {
-    console.error("[mg] admin list failed", error);
-    return <SetupError error={error} />;
-  }
-  const count = (fn: (s: string) => boolean) => all.filter((a) => fn(a.status)).length;
-  const filtered = Boolean(filters.q || filters.department || filters.status);
-  const exportQuery = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString();
+  const { now, weekAgo, monthStart } = timeRefs();
+  const upcoming = apps
+    .filter((a) => a.interview_at && new Date(a.interview_at).getTime() >= now)
+    .sort((a, b) => a.interview_at!.localeCompare(b.interview_at!))
+    .slice(0, 5);
 
   const stats = [
-    { label: "Total applications", value: all.length, tone: "text-brand-900" },
-    { label: "New", value: count((s) => s === "new"), tone: "text-brand-600" },
-    { label: "Shortlisted", value: count((s) => s === "shortlisted"), tone: "text-violet-600" },
-    { label: "Interviews", value: count((s) => s === "interview_scheduled"), tone: "text-sky-600" },
-    { label: "Accepted", value: count((s) => s === "accepted"), tone: "text-emerald-600" },
+    { label: "New leads", value: leads.filter((l) => l.status === "new").length, href: "/admin/leads?status=new", tone: "text-brand-600" },
+    { label: "Open pipeline", value: leads.filter((l) => !["won", "lost"].includes(l.status)).length, href: "/admin/leads", tone: "text-brand-900" },
+    { label: "Won this month", value: leads.filter((l) => l.status === "won" && new Date(l.updated_at).getTime() >= monthStart).length, href: "/admin/leads?status=won", tone: "text-emerald-600" },
+    { label: "New applications", value: apps.filter((a) => a.status === "new").length, href: "/admin/applications?status=new", tone: "text-violet-600" },
   ];
 
-  const max = Math.max(1, ...departments.map((d) => all.filter((a) => a.department === d.id).length));
+  type Activity = { at: string; href: string; title: string; sub: string; badge: React.ReactNode };
+  const activity: Activity[] = [
+    ...leads.map((l) => ({
+      at: l.created_at,
+      href: `/admin/leads/${l.id}`,
+      title: l.name,
+      sub: l.type === "project" ? `Project brief · ${l.services.map((s) => getService(s)?.name).join(", ")}` : `Contact · ${l.subject}`,
+      badge: <LeadStatusBadge status={l.status} />,
+    })),
+    ...apps.map((a) => ({
+      at: a.created_at,
+      href: `/admin/applications/${a.id}`,
+      title: a.full_name,
+      sub: `Internship · ${getDepartment(a.department)?.name}`,
+      badge: <StatusBadge status={a.status} />,
+    })),
+  ]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .slice(0, 8);
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight text-brand-900">Internship applications</h1>
-          <p className="mt-1 text-ink/60">Review, shortlist and track applicants across all departments.</p>
-        </div>
-        <a
-          href={`/admin/export${exportQuery ? `?${exportQuery}` : ""}`}
-          className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-brand-700 ring-1 ring-black/10 hover:bg-brand-50"
-        >
-          ↓ Export CSV{filtered ? " (filtered)" : ""}
-        </a>
+      <div>
+        <h1 className="font-display text-3xl font-bold tracking-tight text-brand-900">Overview</h1>
+        <p className="mt-1 text-ink/60">
+          {leads.filter((l) => new Date(l.created_at).getTime() >= weekAgo).length} leads and{" "}
+          {apps.filter((a) => new Date(a.created_at).getTime() >= weekAgo).length} applications in the last 7 days.
+        </p>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      {leadsRes.status === "rejected" && <SetupError error={leadsRes.reason} />}
+      {appsRes.status === "rejected" && <SetupError error={appsRes.reason} />}
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => (
-          <div key={s.label} className="rounded-2xl bg-white p-5 ring-1 ring-black/5">
+          <Link key={s.label} href={s.href} className="rounded-2xl bg-white p-5 ring-1 ring-black/5 transition hover:ring-brand-300">
             <p className="text-xs font-medium uppercase tracking-wider text-ink/45">{s.label}</p>
             <p className={`mt-2 font-display text-3xl font-bold ${s.tone}`}>{s.value}</p>
-          </div>
+          </Link>
         ))}
       </div>
 
-      {/* Department breakdown */}
-      <div className="rounded-2xl bg-white p-5 ring-1 ring-black/5 sm:p-6">
-        <h2 className="text-sm font-semibold text-ink/80">By department</h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-5">
-          {departments.map((d) => {
-            const n = all.filter((a) => a.department === d.id).length;
-            return (
-              <Link key={d.id} href={`/admin?department=${d.id}`} className="group">
-                <div className="flex items-baseline justify-between text-sm">
-                  <span className="truncate text-ink/70 group-hover:text-brand-700">{d.name}</span>
-                  <span className="font-semibold text-ink">{n}</span>
-                </div>
-                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
-                  <div className={`h-full rounded-full bg-gradient-to-r ${d.accent}`} style={{ width: `${(n / max) * 100}%` }} />
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Filters */}
-      <form className="flex flex-col gap-3 rounded-2xl bg-white p-4 ring-1 ring-black/5 lg:flex-row lg:items-center">
-        <input
-          name="q"
-          defaultValue={filters.q}
-          placeholder="Search name, email, phone, city or reference…"
-          className="min-w-0 flex-1 rounded-xl border-0 bg-slate-50 px-4 py-2.5 text-sm ring-1 ring-inset ring-black/10 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-600"
-        />
-        <div className="grid grid-cols-3 gap-3 lg:flex">
-          <select name="department" defaultValue={filters.department} className={selectCls}>
-            <option value="">All departments</option>
-            {departments.map((d) => (
-              <option key={d.id} value={d.id}>{d.name}</option>
-            ))}
-          </select>
-          <select name="status" defaultValue={filters.status} className={selectCls}>
-            <option value="">All statuses</option>
-            {APPLICATION_STATUSES.map((s) => (
-              <option key={s} value={s}>{STATUS_LABELS[s]}</option>
-            ))}
-          </select>
-          <select name="sort" defaultValue={filters.sort} className={selectCls}>
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-          </select>
-        </div>
-        <div className="flex gap-2">
-          <button className="flex-1 rounded-xl bg-brand-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-600">Filter</button>
-          {filtered && (
-            <Link href="/admin" className="rounded-xl px-4 py-2.5 text-sm font-medium text-ink/60 ring-1 ring-black/10 hover:bg-slate-50">
-              Clear
-            </Link>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <section className="rounded-3xl bg-white ring-1 ring-black/5">
+          <h2 className="border-b border-black/5 px-6 py-4 font-display text-lg font-semibold text-brand-900">Recent activity</h2>
+          {activity.length === 0 ? (
+            <p className="px-6 py-10 text-center text-sm text-ink/50">Nothing yet. New enquiries and applications will show up here.</p>
+          ) : (
+            <ul className="divide-y divide-black/5">
+              {activity.map((a) => (
+                <li key={a.href}>
+                  <Link href={a.href} className="flex items-center gap-4 px-6 py-4 hover:bg-brand-50/40">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold text-ink">{a.title}</p>
+                      <p className="truncate text-sm text-ink/55">{a.sub}</p>
+                    </div>
+                    <div className="hidden sm:block">{a.badge}</div>
+                    <span className="w-24 shrink-0 text-right text-xs text-ink/45">{formatDateTime(a.at, false)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
-      </form>
+        </section>
 
-      {/* Table */}
-      <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-black/5">
-        {apps.length === 0 ? (
-          <div className="px-6 py-16 text-center">
-            <p className="font-display text-lg font-semibold text-brand-900">
-              {all.length === 0 ? "No applications yet" : "No applications match these filters"}
-            </p>
-            <p className="mt-1 text-sm text-ink/55">
-              {all.length === 0 ? "Share the careers page to start receiving applications." : "Try clearing a filter."}
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-black/5 bg-slate-50/70 text-xs uppercase tracking-wider text-ink/45">
-                <tr>
-                  <th className="px-5 py-3 font-medium">Applicant</th>
-                  <th className="px-5 py-3 font-medium">Department</th>
-                  <th className="hidden px-5 py-3 font-medium md:table-cell">Location</th>
-                  <th className="px-5 py-3 font-medium">Status</th>
-                  <th className="hidden px-5 py-3 font-medium sm:table-cell">Submitted</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-black/5">
-                {apps.map((a) => {
-                  const d = getDepartment(a.department);
-                  return (
-                    <tr key={a.id} className="group relative hover:bg-brand-50/40">
-                      <td className="px-5 py-4">
-                        <Link href={`/admin/applications/${a.id}`} className="font-semibold text-ink after:absolute after:inset-0 group-hover:text-brand-700">
-                          {a.full_name}
-                        </Link>
-                        <p className="mt-0.5 font-mono text-xs text-ink/45">{a.reference}</p>
-                      </td>
-                      <td className="px-5 py-4">
-                        <span className="flex items-center gap-2">
-                          <span className={`size-2.5 shrink-0 rounded-full bg-gradient-to-br ${d?.accent}`} />
-                          <span className="text-ink/80">{d?.name}</span>
-                        </span>
-                        {a.second_department && (
-                          <p className="mt-0.5 pl-4.5 text-xs text-ink/45">2nd: {getDepartment(a.second_department)?.short}</p>
-                        )}
-                      </td>
-                      <td className="hidden px-5 py-4 text-ink/65 md:table-cell">{a.city}, {a.state}</td>
-                      <td className="px-5 py-4"><StatusBadge status={a.status} /></td>
-                      <td className="hidden px-5 py-4 text-ink/55 sm:table-cell">{formatDateTime(a.created_at, false)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {apps.length > 0 && (
-          <p className="border-t border-black/5 px-5 py-3 text-xs text-ink/45">
-            Showing {apps.length} of {all.length} applications
-          </p>
-        )}
+        <section className="rounded-3xl bg-white ring-1 ring-black/5 lg:self-start">
+          <h2 className="border-b border-black/5 px-6 py-4 font-display text-lg font-semibold text-brand-900">Upcoming interviews</h2>
+          {upcoming.length === 0 ? (
+            <p className="px-6 py-10 text-center text-sm text-ink/50">No interviews scheduled.</p>
+          ) : (
+            <ul className="divide-y divide-black/5">
+              {upcoming.map((a) => (
+                <li key={a.id}>
+                  <Link href={`/admin/applications/${a.id}`} className="block px-6 py-4 hover:bg-brand-50/40">
+                    <p className="font-semibold text-ink">{a.full_name}</p>
+                    <p className="text-sm text-ink/55">
+                      {formatDateTime(a.interview_at)} · {getDepartment(a.department)?.short}
+                    </p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
     </div>
   );
 }
 
-const selectCls =
-  "rounded-xl border-0 bg-slate-50 px-3 py-2.5 text-sm ring-1 ring-inset ring-black/10 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-600";
+/** Reference times for "this week" / "this month" stats (server render, per request). */
+function timeRefs() {
+  const d = new Date();
+  const now = d.getTime();
+  return {
+    now,
+    weekAgo: now - 7 * 24 * 60 * 60 * 1000,
+    monthStart: new Date(d.getFullYear(), d.getMonth(), 1).getTime(),
+  };
+}

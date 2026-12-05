@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Logo } from "@/components/Logo";
+import { SiteHeader } from "@/components/SiteHeader";
 import { Footer } from "@/components/Footer";
 import { departments, formatDeadline, isApplicationOpen, programme } from "@/lib/internship";
 
@@ -42,24 +42,7 @@ export default function CareersPage() {
 
   return (
     <div className="flex flex-col">
-      {/* ───────────── Header ───────────── */}
-      <header className="absolute inset-x-0 top-0 z-30">
-        <nav className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
-          <Logo tone="light" />
-          <div className="hidden items-center gap-8 text-sm font-medium text-white/75 md:flex">
-            <a href="#programme" className="transition hover:text-white">Programme</a>
-            <a href="#departments" className="transition hover:text-white">Departments</a>
-            <a href="#how" className="transition hover:text-white">How to apply</a>
-            <a href="#faq" className="transition hover:text-white">FAQ</a>
-          </div>
-          <Link
-            href="/careers/apply"
-            className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-brand-800 shadow-sm transition hover:bg-sun-300"
-          >
-            Apply now
-          </Link>
-        </nav>
-      </header>
+      <SiteHeader variant="overlay" />
 
       {/* ───────────── Hero ───────────── */}
       <section className="relative overflow-hidden bg-brand-800 text-white">

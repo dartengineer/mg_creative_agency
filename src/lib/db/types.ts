@@ -1,4 +1,5 @@
 import type { ApplicationStatus, DepartmentId } from "../internship";
+import type { CleanLead, LeadStatus } from "../leads";
 import type { AnswerValue, CleanApplication } from "../validation";
 
 export type ApplicationNote = {
@@ -45,4 +46,39 @@ export interface ApplicationStore {
   update(id: string, patch: ApplicationUpdate): Promise<void>;
   listNotes(applicationId: string): Promise<ApplicationNote[]>;
   addNote(applicationId: string, body: string, author: string): Promise<void>;
+}
+
+/* ───────────────────────── Leads (enquiries & project briefs) ───────────────────────── */
+
+export type Lead = CleanLead & {
+  id: string;
+  reference: string;
+  created_at: string;
+  updated_at: string;
+  status: LeadStatus;
+};
+
+export type LeadNote = {
+  id: string;
+  lead_id: string;
+  body: string;
+  author: string;
+  created_at: string;
+};
+
+export type LeadFilters = {
+  q?: string;
+  type?: string;
+  status?: string;
+  service?: string;
+  sort?: "newest" | "oldest";
+};
+
+export interface LeadStore {
+  create(data: CleanLead, reference: string): Promise<Lead>;
+  list(filters?: LeadFilters): Promise<Lead[]>;
+  get(id: string): Promise<Lead | null>;
+  update(id: string, patch: { status: LeadStatus }): Promise<void>;
+  listNotes(leadId: string): Promise<LeadNote[]>;
+  addNote(leadId: string, body: string, author: string): Promise<void>;
 }

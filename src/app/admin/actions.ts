@@ -4,7 +4,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { checkPassword, createSession, destroySession, loginThrottled, requireAdmin } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { db, leadsDb } from "@/lib/db";
+import { LEAD_STATUSES, type LeadStatus } from "@/lib/leads";
 import { APPLICATION_STATUSES, type ApplicationStatus } from "@/lib/internship";
 import { TZ_OFFSET } from "@/lib/format";
 import { configProblems } from "@/lib/env";
@@ -32,7 +33,7 @@ export async function updateStatus(formData: FormData) {
   await db.update(id, { status });
   // TODO: optionally email the applicant about the status change (brief §13).
   revalidatePath(`/admin/applications/${id}`);
-  revalidatePath("/admin");
+  revalidatePath("/admin", "layout");
 }
 
 export async function saveInterview(formData: FormData) {
@@ -56,4 +57,25 @@ export async function addNote(formData: FormData) {
   if (!body) return;
   await db.addNote(id, body, author);
   revalidatePath(`/admin/applications/${id}`);
+}
+
+/* ───────────────────────── Leads ───────────────────────── */
+
+export async function updateLeadStatus(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id"));
+  const status = String(formData.get("status")) as LeadStatus;
+  if (!LEAD_STATUSES.includes(status)) throw new Error("Invalid status");
+  await leadsDb.update(id, { status });
+  revalidatePath("/admin", "layout");
+}
+
+export async function addLeadNote(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id"));
+  const body = String(formData.get("body") ?? "").trim().slice(0, 4000);
+  const author = String(formData.get("author") ?? "").trim().slice(0, 60) || "Admin";
+  if (!body) return;
+  await leadsDb.addNote(id, body, author);
+  revalidatePath(`/admin/leads/${id}`);
 }
