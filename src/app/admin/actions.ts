@@ -7,8 +7,10 @@ import { checkPassword, createSession, destroySession, loginThrottled, requireAd
 import { db } from "@/lib/db";
 import { APPLICATION_STATUSES, type ApplicationStatus } from "@/lib/internship";
 import { TZ_OFFSET } from "@/lib/format";
+import { configProblems } from "@/lib/env";
 
 export async function login(_prev: { error: string } | null, formData: FormData) {
+  if (configProblems().length) return { error: "Admin isn't configured yet — see the setup message above." };
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (loginThrottled(ip)) return { error: "Too many attempts. Please wait 15 minutes and try again." };
   const password = String(formData.get("password") ?? "");

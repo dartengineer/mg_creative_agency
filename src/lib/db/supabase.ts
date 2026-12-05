@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
+import { env } from "../env";
 import type { Application, ApplicationNote, ApplicationStore } from "./types";
 
 /**
@@ -8,13 +9,21 @@ import type { Application, ApplicationNote, ApplicationStore } from "./types";
  * (see supabase/schema.sql), which means the anon key cannot read applicant data.
  */
 function client() {
-  return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+  return createClient(env.supabaseUrl.replace(/\/+$/, ""), env.supabaseServiceKey, {
     auth: { persistSession: false },
   });
 }
 
 function fail(error: { message: string } | null) {
-  if (error) throw new Error(`Database error: ${error.message}`);
+  if (!error) return;
+  let msg = error.message;
+  if (/relation .* does not exist|Could not find the table/i.test(msg))
+    msg += " — the tables are missing. Run supabase/schema.sql in the Supabase SQL Editor.";
+  else if (/Invalid API key|JWT|JWS/i.test(msg))
+    msg += " — check SUPABASE_SERVICE_ROLE_KEY is the service_role (secret) key for this project.";
+  else if (/fetch failed|ENOTFOUND|getaddrinfo/i.test(msg))
+    msg += " — couldn't reach Supabase. Check SUPABASE_URL is your project URL (https://xxxx.supabase.co).";
+  throw new Error(`Database error: ${msg}`);
 }
 
 export const supabaseStore: ApplicationStore = {

@@ -11,13 +11,21 @@ import {
 import type { AnswerValue } from "@/lib/validation";
 import { formatDateTime, toLocalInput } from "@/lib/format";
 import { StatusBadge } from "@/components/StatusBadge";
+import { SetupError } from "@/components/SetupError";
+import type { Application, ApplicationNote } from "@/lib/db";
 import { addNote, saveInterview, updateStatus } from "../../../actions";
 
 export default async function ApplicationDetail({ params }: PageProps<"/admin/applications/[id]">) {
   const { id } = await params;
-  const app = await db.get(id);
+  let app: Application | null, notes: ApplicationNote[];
+  try {
+    app = await db.get(id);
+    notes = app ? await db.listNotes(app.id) : [];
+  } catch (error) {
+    console.error("[mg] admin detail failed", error);
+    return <SetupError error={error} />;
+  }
   if (!app) notFound();
-  const notes = await db.listNotes(app.id);
   const dept = getDepartment(app.department);
   const second = getDepartment(app.second_department);
   const waDigits = app.phone.replace(/[^\d]/g, "").replace(/^0/, "234");

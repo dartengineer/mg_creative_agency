@@ -2,6 +2,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { configProblems, env, isProd } from "./env";
 
 /**
  * Minimal admin auth for the recruitment dashboard: a single shared password
@@ -11,18 +12,17 @@ import { redirect } from "next/navigation";
 const COOKIE = "mg_admin";
 const MAX_AGE = 60 * 60 * 8; // 8 hours
 
-const isProd = process.env.NODE_ENV === "production";
 const DEV_PASSWORD = "mg-admin";
 
 function secret() {
-  const s = process.env.SESSION_SECRET;
+  const s = env.sessionSecret;
   if (s && s.length >= 32) return s;
   if (isProd) throw new Error("SESSION_SECRET must be set (32+ characters) in production.");
   return "dev-only-insecure-session-secret-change-me";
 }
 
 export function adminPassword() {
-  const p = process.env.ADMIN_PASSWORD;
+  const p = env.adminPassword;
   if (p) return p;
   if (isProd) throw new Error("ADMIN_PASSWORD must be set in production.");
   return DEV_PASSWORD;
@@ -61,6 +61,7 @@ export async function destroySession() {
 
 export async function isAdmin() {
   const value = (await cookies()).get(COOKIE)?.value;
+  if (configProblems().length) return false;
   if (!value) return false;
   const [expires, sig] = value.split(".");
   if (!expires || !sig || Number(expires) < Date.now()) return false;

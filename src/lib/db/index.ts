@@ -3,10 +3,11 @@ import { randomInt } from "crypto";
 import { localStore } from "./local";
 import { supabaseStore } from "./supabase";
 import type { ApplicationStore } from "./types";
+import { env, isServerless } from "../env";
 
 export * from "./types";
 
-export const usingSupabase = Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+export const usingSupabase = Boolean(env.supabaseUrl && env.supabaseServiceKey);
 
 if (!usingSupabase && process.env.NODE_ENV === "production") {
   console.warn(
@@ -15,7 +16,22 @@ if (!usingSupabase && process.env.NODE_ENV === "production") {
   );
 }
 
-export const db: ApplicationStore = usingSupabase ? supabaseStore : localStore;
+const notConfigured = (): never => {
+  throw new Error(
+    "Database not configured: set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in your hosting environment variables, then redeploy.",
+  );
+};
+const missingStore: ApplicationStore = {
+  create: notConfigured,
+  list: notConfigured,
+  get: notConfigured,
+  update: notConfigured,
+  listNotes: notConfigured,
+  addNote: notConfigured,
+};
+
+// The local file store can't write on Vercel's read-only filesystem.
+export const db: ApplicationStore = usingSupabase ? supabaseStore : isServerless ? missingStore : localStore;
 
 // No 0/O/1/I to keep references easy to read out over the phone.
 const ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";

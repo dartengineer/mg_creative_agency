@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { APPLICATION_STATUSES, STATUS_LABELS, departments, getDepartment } from "@/lib/internship";
 import { formatDateTime } from "@/lib/format";
 import { StatusBadge } from "@/components/StatusBadge";
+import { SetupError } from "@/components/SetupError";
+import type { Application } from "@/lib/db";
 
 function param(v: string | string[] | undefined) {
   return typeof v === "string" ? v : "";
@@ -17,7 +19,13 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
     sort: param(sp.sort) === "oldest" ? ("oldest" as const) : ("newest" as const),
   };
 
-  const [all, apps] = await Promise.all([db.list(), db.list(filters)]);
+  let all: Application[], apps: Application[];
+  try {
+    [all, apps] = await Promise.all([db.list(), db.list(filters)]);
+  } catch (error) {
+    console.error("[mg] admin list failed", error);
+    return <SetupError error={error} />;
+  }
   const count = (fn: (s: string) => boolean) => all.filter((a) => fn(a.status)).length;
   const filtered = Boolean(filters.q || filters.department || filters.status);
   const exportQuery = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString();
