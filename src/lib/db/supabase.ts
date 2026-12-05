@@ -21,6 +21,8 @@ function fail(error: { message: string } | null) {
     msg += " — the tables are missing. Run supabase/schema.sql in the Supabase SQL Editor.";
   else if (/Invalid API key|JWT|JWS/i.test(msg))
     msg += " — check SUPABASE_SERVICE_ROLE_KEY is the service_role (secret) key for this project.";
+  else if (/row-level security/i.test(msg))
+    msg += " — SUPABASE_SERVICE_ROLE_KEY looks like the anon/public key. Use the service_role (secret) key.";
   else if (/fetch failed|ENOTFOUND|getaddrinfo/i.test(msg))
     msg += " — couldn't reach Supabase. Check SUPABASE_URL is your project URL (https://xxxx.supabase.co).";
   throw new Error(`Database error: ${msg}`);

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { requireAdmin } from "@/lib/auth";
 import { usingSupabase } from "@/lib/db";
+import { configProblems } from "@/lib/env";
 import { logout } from "../actions";
 
 export const metadata: Metadata = { title: "Recruitment admin", robots: { index: false } };
@@ -36,7 +37,25 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-10">{children}</main>
+      <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-10">
+        <ConfigWarnings />
+        {children}
+      </main>
+    </div>
+  );
+}
+
+function ConfigWarnings() {
+  const problems = configProblems();
+  if (!problems.length) return null;
+  return (
+    <div className="mb-8 rounded-2xl bg-rose-50 p-5 text-sm text-rose-800 ring-1 ring-rose-200">
+      <p className="font-semibold">Setup problem — fix this in Vercel → Settings → Environment Variables, then redeploy:</p>
+      <ul className="mt-2 list-disc space-y-1 pl-5">
+        {problems.map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -31,7 +31,25 @@ export function configProblems(): string[] {
     problems.push(
       `SUPABASE_URL should look like https://xxxx.supabase.co (no path at the end). Current value starts with "${env.supabaseUrl.slice(0, 30)}".`,
     );
-  if (env.supabaseServiceKey && /^sb_publishable_/.test(env.supabaseServiceKey))
-    problems.push("SUPABASE_SERVICE_ROLE_KEY holds the publishable (public) key — use the service_role / secret key.");
+  const role = keyRole(env.supabaseServiceKey);
+  if (role && role !== "service_role")
+    problems.push(
+      `SUPABASE_SERVICE_ROLE_KEY is the "${role}" key (the public one). Use the service_role / secret key from Supabase → Project Settings → API Keys — otherwise applications can't be saved.`,
+    );
   return problems;
+}
+
+/** Works out which Supabase key this is: "service_role", "anon", or null if unknown. */
+function keyRole(key: string): string | null {
+  if (!key) return null;
+  if (key.startsWith("sb_secret_")) return "service_role";
+  if (key.startsWith("sb_publishable_")) return "anon (publishable)";
+  const parts = key.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8")) as { role?: string };
+    return payload.role ?? null;
+  } catch {
+    return null;
+  }
 }

@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { db, newReference } from "@/lib/db";
 import { isApplicationOpen } from "@/lib/internship";
+import { configProblems } from "@/lib/env";
 import { validateApplication, type ApplicationInput, type FieldErrors } from "@/lib/validation";
 
 export type SubmitResult =
@@ -39,7 +40,7 @@ export async function submitApplication(input: ApplicationInput & { website?: st
       return { ok: true, reference: app.reference };
     } catch (err) {
       if (attempt === 2) {
-        console.error("[mg] failed to save application", err);
+        console.error("[mg] failed to save application", err, configProblems());
         return { ok: false, message: "We couldn't save your application. Please try again in a moment." };
       }
     }
