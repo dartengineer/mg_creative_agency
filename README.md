@@ -18,17 +18,19 @@ Built with Next.js (App Router, TypeScript) + Tailwind CSS, with Supabase (Postg
 | `/careers/apply` | 5-step application form (department → about you → general questions → department questions → review). Draft is auto-saved in the browser. `?department=video-editing` preselects a department |
 | `/careers/apply/success` | Confirmation with the applicant's reference number (e.g. `MGI-27-7KQ4TX`) |
 | `/careers/privacy` | Applicant privacy notice |
-| `/admin` | Overview: new leads, pipeline, new applications, recent activity, upcoming interviews |
+| `/admin` | Managers: overview (leads, pipeline, applications, money, tasks, announcements). Staff & leads: their workspace — my tasks, work needing review or sent back, my projects, announcements |
+| `/admin/reports` | Reports by period (this month, last month, quarter, year, last 12 months, custom): money in/out, enquiries & conversion, projects, payment & delivery per project, team workload, internship applications — each with CSV export |
+| `/admin/settings` | Super Administrator: contact details, social links, business details on documents, pricing defaults (deposit %, VAT, quote validity, terms), bank account |
 | `/admin/leads`, `/admin/leads/[id]` | Lead pipeline (New → Contacted → Qualified → Proposal Sent → Won/Lost), notes, CSV export |
 | `/admin/applications` | Internship applications: stats, filters, search, CSV export |
 | `/admin/applications/[id]` | Full applicant profile: answers, status changes, interview date, internal notes |
 | `/admin/clients`, `/admin/clients/[id]` | Client accounts: create (or convert from a lead), portal access links, disable/enable |
 | `/admin/projects`, `/admin/projects/new`, `/admin/projects/[id]` | Client projects (`MGJ-…`): status, milestones/progress, team, client conversation + internal team notes, activity log, archive |
-| `/admin/team` | Super Administrator only: invite staff, change roles, reset/disable team accounts |
+| `/admin/team` | Super Administrator only: invite staff, set roles and departments, reset/disable team accounts |
 | `/admin/account` | Your profile and password |
 | `/login`, `/setup`, `/invite/[token]` | Sign in for everyone (staff → `/admin`, clients → `/portal`); one-time first-admin setup; set password from an invite/reset link |
 | `/portal`, `/portal/projects/[id]`, `/portal/account` | Client portal: projects grouped Active / Awaiting feedback / Completed / Archived, timeline, messages with the team |
-| `/admin/finance` | Finance: received this month, outstanding balances, payment notices to verify, invoices, recent payments, quotes awaiting reply, CSV exports |
+| `/admin/finance` | Finance: received / spent / net this month, outstanding balances, payment notices to verify, invoices, recent payments, quotes awaiting reply, **expenses** (record, list, delete), CSV exports |
 | `/admin/projects/[id]/quotes/new`, `/admin/quotes/[id]` | Build a quotation (scope, deliverables, line items, discount, VAT, deposit %), save as draft, send, revise (v2, v3…), withdraw |
 | `/admin/invoices/[id]` | Invoice: confirm or reject a client's transfer notice, record a payment (transfer/cash/POS), payment history, receipts, void |
 | `/portal/quotes/[id]` | Client reviews a quotation and accepts it (typed name + agreement) or requests changes |
@@ -69,16 +71,18 @@ don't pass through Vercel. Limit: `MAX_UPLOAD_MB` (default 50 — Supabase's fre
 on a paid plan raise it under Storage → Settings, then raise `MAX_UPLOAD_MB`). Project **Files** hold client
 references, files shared with the client, and team-only working files.
 
-All amounts are stored in kobo. Bank details, VAT, deposit %, terms and the business details printed on documents
-are in `billing` in **`src/lib/site.ts`** (marked `CONFIRM`). The bank-transfer option is hidden until an account number is set.
+All amounts are stored in kobo. Bank details, VAT, deposit %, terms, contact details and the business details printed
+on documents are edited at **Admin → Settings** (Super Administrator). Until they're saved there, the placeholder values
+in `src/lib/site.ts` are used. The bank-transfer option is hidden until an account number is set.
 
 ### Roles
 
 | Role | Can see |
 | --- | --- |
-| Super Administrator | Everything, including Team management |
-| Management / Admin | Leads, clients, all projects, recruitment |
-| Staff / Intern | Only projects they're assigned to (incl. internal notes) |
+| Super Administrator | Everything, including Team management and Settings |
+| Management / Admin | Leads, clients, all projects, finance, reports, recruitment |
+| Department Lead | Projects they're on: add deliverables, assign and manage tasks, internal review (send to client / return to team), department announcements. No finance, no release |
+| Staff / Intern | Only projects they're assigned to (incl. internal notes); upload work, move their own tasks |
 | Client | Only their own projects in `/portal` — never internal notes or the "Internal Review" status |
 
 There's no email service yet, so invites and password resets are **one-time links** shown to the admin
@@ -103,7 +107,8 @@ Without Supabase configured, applications are saved to `.data/store.json` (dev o
 2. SQL Editor → paste and run `supabase/schema.sql` (safe to re-run; it skips existing tables).
    Already set up earlier? Run only the migrations you haven't run yet, in order:
    `002_leads.sql` (leads), `003_accounts_projects.sql` (accounts, projects, messages), `004_billing.sql` (quotes, invoices, payments),
-   `005_delivery.sql` (deliverables, files, tasks, and the private `project-files` storage bucket).
+   `005_delivery.sql` (deliverables, files, tasks, and the private `project-files` storage bucket),
+   `006_operations.sql` (Department Lead role, departments, announcements, expenses, settings).
 3. Copy `.env.example` to `.env.local` and fill in:
    - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (Project Settings → API)
    - `ADMIN_PASSWORD` — the one-time setup key for `/setup` (no longer a shared login)
@@ -131,5 +136,6 @@ second-preference toggle) are placeholders awaiting the agency's decisions (brie
 - File uploads on the project brief (currently links only)
 - Emailing invite/reset links and message notifications automatically (needs an email provider)
 - Moving accepted applicants into team/onboarding records
-- Agency email & phone, bank account, legal name, VAT and payment terms in `src/lib/site.ts` (still `CONFIRM` placeholders)
-- Expenses and revenue reports (Phase 5)
+- Agency email & phone, bank account, legal name, VAT and payment terms — enter them at Admin → Settings
+- In-app/email notifications for the events in brief §13 (Phase 7)
+- Intern onboarding, attendance and evaluations (brief §12)

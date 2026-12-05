@@ -3,11 +3,13 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { requireUser } from "@/lib/auth";
 import { signOut } from "@/lib/auth-actions";
-import { agency } from "@/lib/site";
+import { agency as brand } from "@/lib/site";
+import { getSettings } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "Client Portal", robots: { index: false } };
 
 export default async function PortalLayout({ children }: LayoutProps<"/portal">) {
+  const agency = { ...brand, ...(await getSettings()).agency };
   const me = await requireUser(["client"]);
   return (
     <div className="flex min-h-screen flex-col bg-paper">

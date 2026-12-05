@@ -21,6 +21,7 @@ import {
   type ProjectStatus,
 } from "./projects";
 import { SERVICE_IDS } from "./site";
+import { DEPARTMENT_IDS } from "./internship";
 import { STAFF_ROLES, createInvitedUser, findUserByEmail, isManager, isStaff, issueAccessLink, users, type StaffRole } from "./users";
 
 export type ActionState = { error?: string; ok?: string; link?: string; id?: string } | null;
@@ -64,7 +65,10 @@ export async function inviteStaff(_prev: ActionState, fd: FormData): Promise<Act
   if (!EMAIL_RE.test(email)) return { error: "Please enter a valid email." };
   if (!STAFF_ROLES.includes(role)) return { error: "Please choose a role." };
   if (await findUserByEmail(email)) return { error: "An account with this email already exists." };
-  const { user, token } = await createInvitedUser({ name, email, role, phone: s(fd, "phone", 30) });
+  const dept = s(fd, "department", 40);
+  const department = (DEPARTMENT_IDS as readonly string[]).includes(dept) ? dept : null;
+  if (role === "lead" && !department) return { error: "Choose the department this lead manages." };
+  const { user, token } = await createInvitedUser({ name, email, role, phone: s(fd, "phone", 30), department });
   revalidatePath("/admin/team");
   return { ok: `Invite created for ${name}.`, link: await linkFor(token), id: user.id };
 }
@@ -96,8 +100,15 @@ export async function changeRole(fd: FormData) {
   const me = await requireSuperAdmin();
   const target = await users.get(s(fd, "user_id", 60));
   const role = s(fd, "role") as StaffRole;
-  if (!target || target.id === me.id || !isStaff(target) || !STAFF_ROLES.includes(role)) return;
-  await users.update(target.id, { role, session_version: target.session_version + 1 });
+  if (!target || !isStaff(target) || !STAFF_ROLES.includes(role)) return;
+  const dept = s(fd, "department", 40);
+  const department = (DEPARTMENT_IDS as readonly string[]).includes(dept) ? dept : null;
+  // You can set your own department, but not change your own role.
+  if (target.id === me.id) {
+    if ((target.department ?? null) !== department) await users.update(target.id, { department });
+  } else {
+    await users.update(target.id, { role, department, ...(role !== target.role ? { session_version: target.session_version + 1 } : {}) });
+  }
   revalidatePath("/admin/team");
 }
 

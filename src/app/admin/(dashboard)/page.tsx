@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
 import { isManager } from "@/lib/users";
 import Link from "next/link";
@@ -11,10 +10,11 @@ import { SetupError } from "@/components/SetupError";
 import { invoices, outstanding, payments } from "@/lib/billing";
 import { naira } from "@/lib/money";
 import { deliverables, tasks } from "@/lib/delivery";
+import { Announcements, Workspace } from "@/components/ops/Workspace";
 
 export default async function OverviewPage() {
   const user = await requireStaff();
-  if (!isManager(user)) redirect("/admin/projects");
+  if (!isManager(user)) return <Workspace me={user} />;
   const [leadsRes, appsRes, invRes, claimRes, taskRes, delRes] = await Promise.allSettled([
     leadsDb.list(),
     db.list(),
@@ -112,7 +112,8 @@ export default async function OverviewPage() {
           )}
         </section>
 
-        <section className="rounded-3xl bg-white ring-1 ring-black/5 lg:self-start">
+        <div className="space-y-6 lg:self-start">
+        <section className="rounded-3xl bg-white ring-1 ring-black/5">
           <h2 className="border-b border-black/5 px-6 py-4 font-display text-lg font-semibold text-brand-900">Upcoming interviews</h2>
           {upcoming.length === 0 ? (
             <p className="px-6 py-10 text-center text-sm text-ink/50">No interviews scheduled.</p>
@@ -131,6 +132,8 @@ export default async function OverviewPage() {
             </ul>
           )}
         </section>
+        <Announcements me={user} />
+        </div>
       </div>
     </div>
   );

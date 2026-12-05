@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Footer } from "@/components/Footer";
-import { processSteps, getService, agency } from "@/lib/site";
+import { processSteps, getService } from "@/lib/site";
+import { getSettings } from "@/lib/settings";
 import { ProjectForm } from "./ProjectForm";
 
 export const metadata: Metadata = { title: "Start a Project" };
 
 export default async function StartProjectPage({ searchParams }: PageProps<"/start-a-project">) {
+  const { agency } = await getSettings();
   const { service } = await searchParams;
   const initial = getService(typeof service === "string" ? service : undefined)?.id ?? "";
 

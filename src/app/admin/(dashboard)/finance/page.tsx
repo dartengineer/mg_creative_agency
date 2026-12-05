@@ -6,8 +6,12 @@ import { users } from "@/lib/users";
 import { naira } from "@/lib/money";
 import { formatDateTime } from "@/lib/format";
 import { paystackEnabled, paystackTestMode } from "@/lib/paystack";
-import { billing } from "@/lib/site";
+import { getSettings } from "@/lib/settings";
 import { InvoiceStatusBadge } from "@/components/StatusBadge";
+import { EXPENSE_CATEGORIES, expenses } from "@/lib/ops";
+import { deleteExpense } from "@/lib/ops-actions";
+import { ExpenseForm } from "@/components/ops/OpsForms";
+import { isoDay } from "@/lib/format";
 import { SetupError } from "@/components/SetupError";
 
 const VIEWS = [
@@ -18,6 +22,7 @@ const VIEWS = [
 
 export default async function FinancePage({ searchParams }: PageProps<"/admin/finance">) {
   await requireManager();
+  const { billing } = await getSettings();
   const { view: rawView } = await searchParams;
   const view = VIEWS.find((v) => v.id === rawView)?.id ?? "outstanding";
 
@@ -29,11 +34,12 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
       quotations.find({ status: "sent" }, { order: "sent_at", desc: true }),
       projects.find({}),
       users.find({ role: "client" }),
+      expenses.find({}, { order: "spent_on", desc: true }),
     ]);
   } catch (error) {
     return <SetupError error={error} />;
   }
-  const [invs, pays, openQuotes, projs, clients] = data;
+  const [invs, pays, openQuotes, projs, clients, exps] = data;
   const projectById = new Map(projs.map((p) => [p.id, p]));
   const clientById = new Map(clients.map((c) => [c.id, c]));
   const who = (clientId: string) => {
@@ -45,8 +51,12 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
   const confirmed = pays.filter((p) => p.status === "success");
   const claims = pays.filter((p) => p.status === "claimed");
   const liveQuotes = openQuotes.filter((q) => !isQuoteExpired(q));
+  const receivedThisMonth = confirmed.filter((p) => (p.verified_at ?? "") >= monthStart).reduce((s, p) => s + p.amount, 0);
+  const spentThisMonth = exps.filter((e) => e.spent_on >= monthStart.slice(0, 10)).reduce((s, e) => s + e.amount, 0);
   const stats = [
-    { label: "Received this month", value: naira(confirmed.filter((p) => (p.verified_at ?? "") >= monthStart).reduce((s, p) => s + p.amount, 0)), tone: "text-emerald-600" },
+    { label: "Received this month", value: naira(receivedThisMonth), tone: "text-emerald-600" },
+    { label: "Spent this month", value: naira(spentThisMonth), tone: "text-rose-600" },
+    { label: "Net this month", value: naira(receivedThisMonth - spentThisMonth), tone: receivedThisMonth - spentThisMonth >= 0 ? "text-brand-900" : "text-rose-600" },
     { label: "Outstanding", value: naira(invs.reduce((s, i) => s + outstanding(i), 0)), tone: "text-amber-600" },
     { label: "Payments to verify", value: String(claims.length), tone: claims.length ? "text-rose-600" : "text-brand-900" },
     { label: "Quotes awaiting reply", value: `${liveQuotes.length} · ${naira(liveQuotes.reduce((s, q) => s + q.total, 0))}`, tone: "text-sky-700" },
@@ -63,6 +73,8 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
         <div className="flex flex-wrap gap-2">
           <a href="/admin/finance-export?type=invoices" className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-brand-700 ring-1 ring-black/10 hover:bg-brand-50">↓ Invoices CSV</a>
           <a href="/admin/finance-export?type=payments" className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-brand-700 ring-1 ring-black/10 hover:bg-brand-50">↓ Payments CSV</a>
+          <a href="/admin/finance-export?type=expenses" className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-brand-700 ring-1 ring-black/10 hover:bg-brand-50">↓ Expenses CSV</a>
+          <Link href="/admin/reports" className="rounded-full bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-600">Reports →</Link>
         </div>
       </div>
 
@@ -71,11 +83,11 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
           Paystack: {paystackEnabled() ? (paystackTestMode() ? "connected (TEST mode)" : "connected (live)") : "not connected — set PAYSTACK_SECRET_KEY"}
         </span>
         <span className={`rounded-full px-3 py-1 font-medium ${billing.bank.accountNumber ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"}`}>
-          Bank transfer: {billing.bank.accountNumber ? `${billing.bank.bankName} ${billing.bank.accountNumber}` : "no account set in src/lib/site.ts"}
+          Bank transfer: {billing.bank.accountNumber ? `${billing.bank.bankName} ${billing.bank.accountNumber}` : "no account set — add it in Settings"}
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
         {stats.map((s) => (
           <div key={s.label} className="rounded-2xl bg-white p-5 ring-1 ring-black/5">
             <p className="text-xs font-medium uppercase tracking-wider text-ink/45">{s.label}</p>
@@ -152,7 +164,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
         )}
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="rounded-3xl bg-white ring-1 ring-black/5">
           <h2 className="border-b border-black/5 px-6 py-4 font-display text-lg font-semibold text-brand-900">Recent payments</h2>
           {confirmed.length === 0 ? (
@@ -194,6 +206,37 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
           )}
         </section>
       </div>
+
+      <section className="rounded-3xl bg-white ring-1 ring-black/5" id="expenses">
+        <div className="border-b border-black/5 px-6 py-4">
+          <h2 className="font-display text-lg font-semibold text-brand-900">Expenses</h2>
+          <p className="text-xs text-ink/45">Money going out — software, freelancers, stipends, equipment. Used for profit in Reports.</p>
+        </div>
+        <div className="border-b border-black/5 px-6 py-5">
+          <ExpenseForm today={isoDay()} projects={projs.filter((p) => !p.archived).map((p) => ({ id: p.id, name: `${p.reference} · ${p.title}` }))} />
+        </div>
+        {exps.length === 0 ? (
+          <p className="px-6 py-8 text-center text-sm text-ink/45">No expenses recorded yet.</p>
+        ) : (
+          <ul className="divide-y divide-black/5">
+            {exps.slice(0, 25).map((e) => (
+              <li key={e.id} className="flex flex-wrap items-center gap-3 px-6 py-3 text-sm">
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-ink">{e.description}</p>
+                  <p className="truncate text-xs text-ink/50">
+                    {e.spent_on} · {EXPENSE_CATEGORIES[e.category]}{e.vendor && ` · ${e.vendor}`}{e.project_id && ` · ${projectById.get(e.project_id)?.reference ?? ""}`} · by {e.recorded_by}
+                  </p>
+                </div>
+                <span className="font-semibold text-rose-700">− {naira(e.amount)}</span>
+                <form action={deleteExpense}>
+                  <input type="hidden" name="id" value={e.id} />
+                  <button aria-label={`Delete expense ${e.description}`} className="px-1 text-ink/30 hover:text-rose-600">×</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

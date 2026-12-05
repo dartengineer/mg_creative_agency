@@ -3,13 +3,14 @@ import { randomUUID } from "crypto";
 import { table } from "./db/table";
 import { hashToken, newToken } from "./password";
 
-export const STAFF_ROLES = ["super_admin", "admin", "staff"] as const;
+export const STAFF_ROLES = ["super_admin", "admin", "lead", "staff"] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 export type Role = StaffRole | "client";
 
 export const ROLE_LABELS: Record<Role, string> = {
   super_admin: "Super Administrator",
   admin: "Management / Admin",
+  lead: "Department Lead",
   staff: "Staff / Intern",
   client: "Client",
 };
@@ -23,6 +24,8 @@ export type User = {
   role: Role;
   phone: string;
   company: string;
+  /** Agency department (team members only) — see DEPARTMENT_IDS in internship.ts. */
+  department?: string | null;
   status: UserStatus;
   password_hash: string | null;
   session_version: number;
@@ -44,6 +47,7 @@ export function toSafe(u: User): SafeUser {
 
 export const isStaff = (u: { role: Role }) => (STAFF_ROLES as readonly string[]).includes(u.role);
 export const isManager = (u: { role: Role }) => u.role === "super_admin" || u.role === "admin";
+export const isLead = (u: { role: Role }) => u.role === "lead";
 
 export async function findUserByEmail(email: string) {
   const [u] = await users.find({ email: email.trim().toLowerCase() });
@@ -58,7 +62,7 @@ export async function anyStaffExists() {
 const INVITE_DAYS = 7;
 
 /** Creates an account in "invited" state and returns the one-time invite token. */
-export async function createInvitedUser(input: { email: string; name: string; role: Role; phone?: string; company?: string }) {
+export async function createInvitedUser(input: { email: string; name: string; role: Role; phone?: string; company?: string; department?: string | null }) {
   const { token, hash } = newToken();
   const user: User = {
     id: randomUUID(),
@@ -67,6 +71,7 @@ export async function createInvitedUser(input: { email: string; name: string; ro
     role: input.role,
     phone: input.phone?.trim() ?? "",
     company: input.company?.trim() ?? "",
+    ...(input.department ? { department: input.department } : {}),
     status: "invited",
     password_hash: null,
     session_version: 1,

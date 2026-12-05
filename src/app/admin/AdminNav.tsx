@@ -6,14 +6,16 @@ import { usePathname } from "next/navigation";
 type Level = "super" | "manager" | "staff";
 
 const items: { href: string; label: string; exact?: boolean; min: Level }[] = [
-  { href: "/admin", label: "Overview", exact: true, min: "manager" },
+  { href: "/admin", label: "Overview", exact: true, min: "staff" },
   { href: "/admin/leads", label: "Leads", min: "manager" },
   { href: "/admin/clients", label: "Clients", min: "manager" },
   { href: "/admin/projects", label: "Projects", min: "staff" },
   { href: "/admin/tasks", label: "Tasks", min: "staff" },
   { href: "/admin/finance", label: "Finance", min: "manager" },
+  { href: "/admin/reports", label: "Reports", min: "manager" },
   { href: "/admin/applications", label: "Recruitment", min: "manager" },
   { href: "/admin/team", label: "Team", min: "super" },
+  { href: "/admin/settings", label: "Settings", min: "super" },
 ];
 
 const rank: Record<Level, number> = { staff: 0, manager: 1, super: 2 };

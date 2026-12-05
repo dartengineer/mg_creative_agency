@@ -2,7 +2,7 @@ import "server-only";
 import { table } from "./db/table";
 import { billingForProject } from "./billing";
 import { canAccessProject, projects, type Project } from "./projects";
-import { isManager, isStaff, type SafeUser } from "./users";
+import { isLead, isManager, isStaff, type SafeUser } from "./users";
 import {
   type DeliverableStatus,
   type FileKind,
@@ -142,3 +142,6 @@ export async function revisionAllowance(projectId: string) {
 }
 
 export const isManagerOrMember = async (user: SafeUser, project: Project) => isManager(user) || (isStaff(user) && (await canAccessProject(user, project)));
+
+/** Managers, or a Department Lead on the project: may assign tasks, add deliverables and do internal review. */
+export const canLead = async (user: SafeUser, project: Project) => isManager(user) || (isLead(user) && (await canAccessProject(user, project)));

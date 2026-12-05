@@ -2,11 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireManager } from "@/lib/auth";
 import { projects } from "@/lib/projects";
-import { billing, getService } from "@/lib/site";
+import { getService } from "@/lib/site";
+import { getSettings } from "@/lib/settings";
 import { QuoteEditor } from "@/components/billing/Editors";
 import { isoDay } from "@/lib/format";
 
 export default async function NewQuotePage({ params }: PageProps<"/admin/projects/[id]/quotes/new">) {
+  const { billing } = await getSettings();
   await requireManager();
   const { id } = await params;
   const project = await projects.get(id);

@@ -3,13 +3,14 @@
 import { randomUUID } from "crypto";
 import path from "path";
 import { revalidatePath } from "next/cache";
-import { requireManager, requireUser, signToken } from "./auth";
+import { requireManager, requireStaff, requireUser, signToken } from "./auth";
 import { postUpdate } from "./billing";
 import {
   ALLOWED_EXT,
   deliverables,
   files,
   isManagerOrMember,
+  canLead,
   releaseGate,
   revisionAllowance,
   tasks,
@@ -149,9 +150,9 @@ export async function deleteFile(fd: FormData) {
 /* ───────────────────────── Deliverables ───────────────────────── */
 
 export async function createDeliverable(_prev: DeliveryState, fd: FormData): Promise<DeliveryState> {
-  const me = await requireManager();
+  const me = await requireStaff();
   const project = await projects.get(s(fd, "project_id", 60));
-  if (!project) return { error: "Project not found." };
+  if (!project || !(await canLead(me, project))) return { error: "Not allowed." };
   const title = s(fd, "title", 160);
   if (title.length < 2) return { error: "Name the deliverable, e.g. “Primary logo”." };
   const now = new Date().toISOString();
@@ -258,12 +259,14 @@ export async function submitVersion(input: { deliverableId: string; note: string
 }
 
 async function versionForManager(fd: FormData) {
-  const me = await requireManager();
+  const me = await requireStaff();
   const v = await versions.get(s(fd, "version_id", 60));
   if (!v) return null;
   const d = await deliverables.get(v.deliverable_id);
   const project = d && (await projects.get(d.project_id));
   if (!d || !project || v.version !== d.current_version) return null;
+  // Internal review: managers, or the Department Lead on this project.
+  if (!(await canLead(me, project))) return null;
   return { me, v, d, project };
 }
 
@@ -408,9 +411,9 @@ const PRIORITIES: TaskPriority[] = ["low", "normal", "high", "urgent"];
 const STATUSES: TaskStatus[] = ["todo", "in_progress", "review", "done"];
 
 export async function createTask(_prev: DeliveryState, fd: FormData): Promise<DeliveryState> {
-  const me = await requireManager();
+  const me = await requireStaff();
   const project = await projects.get(s(fd, "project_id", 60));
-  if (!project) return { error: "Project not found." };
+  if (!project || !(await canLead(me, project))) return { error: "Not allowed." };
   const title = s(fd, "title", 200);
   if (title.length < 2) return { error: "What's the task?" };
   const assignee = s(fd, "assignee_id", 60) ? await users.get(s(fd, "assignee_id", 60)) : null;
@@ -449,8 +452,11 @@ export async function setTaskStatus(fd: FormData) {
   const t = await tasks.get(s(fd, "task_id", 60));
   const status = STATUSES.find((x) => x === s(fd, "status"));
   if (!t || !status || t.status === status) return;
-  // Assignees move their own tasks; managers move any.
-  if (!isManager(me) && t.assignee_id !== me.id) return;
+  // Assignees move their own tasks; managers and the project's lead move any.
+  if (t.assignee_id !== me.id) {
+    const project = await projects.get(t.project_id);
+    if (!project || !(await canLead(me, project))) return;
+  }
   const now = new Date().toISOString();
   await tasks.update(t.id, { status, updated_at: now, completed_at: status === "done" ? now : null });
   await logEvent(t.project_id, me.name, `Task “${t.title}”: ${status.replace("_", " ")}`);
@@ -458,9 +464,11 @@ export async function setTaskStatus(fd: FormData) {
 }
 
 export async function deleteTask(fd: FormData) {
-  const me = await requireManager();
+  const me = await requireStaff();
   const t = await tasks.get(s(fd, "task_id", 60));
   if (!t) return;
+  const project = await projects.get(t.project_id);
+  if (!project || !(await canLead(me, project))) return;
   await tasks.remove({ id: t.id });
   await logEvent(t.project_id, me.name, `Task deleted: ${t.title}`);
   refresh(t.project_id);

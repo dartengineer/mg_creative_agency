@@ -6,7 +6,7 @@ import { startPaystack } from "@/lib/billing-actions";
 import { paystackEnabled } from "@/lib/paystack";
 import { naira } from "@/lib/money";
 import { isoDay } from "@/lib/format";
-import { billing } from "@/lib/site";
+import { getSettings } from "@/lib/settings";
 import { InvoiceDocument } from "@/components/billing/Documents";
 import { TransferNoticeForm } from "@/components/billing/BillingForms";
 
@@ -28,6 +28,7 @@ export default async function PortalInvoicePage({ params, searchParams }: PagePr
   const claims = pays.filter((p) => p.status === "claimed");
   const due = outstanding(inv);
   const flash = typeof payment === "string" ? FLASH[payment] : undefined;
+  const { billing } = await getSettings();
   const bank = billing.bank.accountNumber ? billing.bank : null;
 
   return (

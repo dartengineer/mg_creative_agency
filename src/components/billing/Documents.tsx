@@ -1,7 +1,9 @@
 import type { Invoice, Payment, Quotation } from "@/lib/billing";
 import { INVOICE_KIND_LABELS, PAYMENT_METHOD_LABELS } from "@/lib/billing-labels";
 import { computeTotals, depositOf, lineTotal, naira, type LineItem } from "@/lib/money";
-import { agency, billing } from "@/lib/site";
+import { getSettings } from "@/lib/settings";
+import { agency as brand } from "@/lib/site";
+const AGENCY_NAME = brand.name;
 import { formatDateTime } from "@/lib/format";
 
 type Party = { name: string; company: string; email: string; phone: string };
@@ -9,7 +11,7 @@ type ProjectRef = { title: string; reference: string };
 
 const day = (d: string | null | undefined) => (d ? formatDateTime(d.length === 10 ? `${d}T12:00:00Z` : d, false) : "—");
 
-function Shell({
+async function Shell({
   kind,
   reference,
   meta,
@@ -26,6 +28,7 @@ function Shell({
   stamp?: { text: string; tone: "green" | "grey" | "red" };
   children: React.ReactNode;
 }) {
+  const { agency, billing } = await getSettings();
   return (
     <article className="relative overflow-hidden rounded-3xl bg-white ring-1 ring-black/5 print:rounded-none print:ring-0">
       {stamp && (
@@ -218,7 +221,7 @@ export function QuoteDocument({ q, client, project, expired }: { q: Quotation; c
   );
 }
 
-export function InvoiceDocument({
+export async function InvoiceDocument({
   inv,
   client,
   project,
@@ -229,6 +232,7 @@ export function InvoiceDocument({
   project: ProjectRef | null;
   confirmed: Payment[];
 }) {
+  const { billing } = await getSettings();
   const due = inv.status === "void" ? 0 : Math.max(0, inv.amount - inv.amount_paid);
   const stamp = inv.status === "paid" ? ({ text: "Paid", tone: "green" } as const) : inv.status === "void" ? ({ text: "Void", tone: "grey" } as const) : undefined;
   return (
@@ -318,7 +322,7 @@ export function ReceiptDocument({ p, inv, client, project }: { p: Payment; inv: 
           <dd className="mt-1 text-ink">{naira(inv.status === "void" ? 0 : Math.max(0, inv.amount - inv.amount_paid))}</dd>
         </div>
       </dl>
-      <p className="text-center text-sm text-ink/50">Thank you for your business. — {agency.name}</p>
+      <p className="text-center text-sm text-ink/50">Thank you for your business. — {AGENCY_NAME}</p>
     </Shell>
   );
 }

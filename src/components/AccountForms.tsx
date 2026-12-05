@@ -76,19 +76,27 @@ export function NewClientForm({
   );
 }
 
-export function InviteStaffForm() {
+export function InviteStaffForm({ departments }: { departments: { id: string; name: string }[] }) {
   const [state, onSubmit, pending] = useFormAction(inviteStaff, null);
   return (
     <div className="space-y-4">
-      <form key={state?.link ?? "new"} onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+      <form key={state?.link ?? "new"} onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
         <Field label="Full name" name="name" required />
         <Field label="Email" name="email" type="email" required />
         <label className="block text-xs font-medium text-ink/60">
           Role
           <select name="role" defaultValue="staff" className={fieldCls}>
             <option value="staff">Staff / Intern</option>
+            <option value="lead">Department Lead</option>
             <option value="admin">Management / Admin</option>
             <option value="super_admin">Super Administrator</option>
+          </select>
+        </label>
+        <label className="block text-xs font-medium text-ink/60">
+          Department
+          <select name="department" defaultValue="" className={fieldCls}>
+            <option value="">— None —</option>
+            {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </label>
         <button disabled={pending} className={btn}>{pending ? "Inviting…" : "Create invite"}</button>

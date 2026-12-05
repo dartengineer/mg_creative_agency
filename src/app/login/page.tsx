@@ -7,11 +7,12 @@ import { SignInForm } from "@/components/AuthForms";
 import { getCurrentUser, homeFor } from "@/lib/auth";
 import { configProblems } from "@/lib/env";
 import { anyStaffExists } from "@/lib/users";
-import { agency } from "@/lib/site";
+import { getSettings } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
+  const { agency } = await getSettings();
   await connection();
   const problems = configProblems();
   const user = problems.length ? null : await getCurrentUser();

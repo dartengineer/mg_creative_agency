@@ -2,6 +2,7 @@ import { userWithRole } from "@/lib/auth";
 import { INVOICE_KIND_LABELS, INVOICE_STATUS_LABELS, PAYMENT_METHOD_LABELS, PAYMENT_STATUS_LABELS, invoices, outstanding, payments } from "@/lib/billing";
 import { projects } from "@/lib/projects";
 import { users } from "@/lib/users";
+import { EXPENSE_CATEGORIES, EXPENSE_METHODS, expenses } from "@/lib/ops";
 
 function cell(v: string | number | null | undefined) {
   let s = String(v ?? "");
@@ -12,7 +13,8 @@ const ngn = (kobo: number) => (kobo / 100).toFixed(2);
 
 export async function GET(request: Request) {
   if (!(await userWithRole(["super_admin", "admin"]))) return new Response("Unauthorized", { status: 401 });
-  const type = new URL(request.url).searchParams.get("type") === "payments" ? "payments" : "invoices";
+  const t = new URL(request.url).searchParams.get("type");
+  const type = t === "payments" || t === "expenses" ? t : "invoices";
   const [projs, clients] = await Promise.all([projects.find({}), users.find({ role: "client" })]);
   const project = new Map(projs.map((p) => [p.id, p]));
   const client = new Map(clients.map((c) => [c.id, c]));
@@ -26,6 +28,13 @@ export async function GET(request: Request) {
       i.reference, i.created_at, i.due_date, INVOICE_KIND_LABELS[i.kind], INVOICE_STATUS_LABELS[i.status],
       client.get(i.client_id)?.name ?? "", client.get(i.client_id)?.company ?? "", project.get(i.project_id)?.reference ?? "", i.title,
       ngn(i.amount), ngn(i.amount_paid), ngn(outstanding(i)), i.paid_at,
+    ]);
+  } else if (type === "expenses") {
+    const all = await expenses.find({}, { order: "spent_on", desc: true });
+    header = ["Date", "Category", "Description", "Paid to", "Amount (NGN)", "Method", "Project", "Reference", "Recorded by", "Recorded at"];
+    rows = all.map((e) => [
+      e.spent_on, EXPENSE_CATEGORIES[e.category], e.description, e.vendor, ngn(e.amount), EXPENSE_METHODS[e.method],
+      e.project_id ? project.get(e.project_id)?.reference ?? "" : "", e.reference, e.recorded_by, e.created_at,
     ]);
   } else {
     const [all, invs] = await Promise.all([payments.find({}, { order: "created_at", desc: true }), invoices.find({})]);

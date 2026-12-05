@@ -16,6 +16,7 @@ import {
   type Deliverable,
   type DeliverableVersion,
   type Task,
+  canLead,
 } from "@/lib/delivery";
 import { deleteFile, deleteTask, returnVersion, sendVersionToClient, setTaskStatus } from "@/lib/delivery-actions";
 import { formatDateTime, isoDay } from "@/lib/format";
@@ -53,6 +54,7 @@ export async function TeamDeliverables({ project, me }: { project: Project; me: 
     revisionAllowance(project.id),
   ]);
   const manager = isManager(me);
+  const reviewer = await canLead(me, project);
   const videoAuto = videoProcessingAvailable();
 
   return (
@@ -87,7 +89,7 @@ export async function TeamDeliverables({ project, me }: { project: Project; me: 
                 </div>
               )}
 
-              {latest?.review_status === "submitted" && manager && (
+              {latest?.review_status === "submitted" && reviewer && (
                 <div className="grid gap-3 rounded-2xl bg-violet-50 p-4 ring-1 ring-violet-200 sm:grid-cols-2">
                   <form action={sendVersionToClient} className="space-y-2">
                     <input type="hidden" name="version_id" value={latest.id} />
@@ -157,7 +159,7 @@ export async function TeamDeliverables({ project, me }: { project: Project; me: 
           );
         })}
       </ul>
-      {manager && (
+      {reviewer && (
         <div className="border-t border-black/5 px-6 py-4">
           <NewDeliverableForm projectId={project.id} />
         </div>
@@ -168,9 +170,9 @@ export async function TeamDeliverables({ project, me }: { project: Project; me: 
 
 const prioTone: Record<string, string> = { low: "text-ink/40", normal: "text-ink/55", high: "text-orange-600", urgent: "text-rose-600 font-bold" };
 
-export function TaskRow({ t, me, assignee, project }: { t: Task; me: SafeUser; assignee?: string; project?: string }) {
+export function TaskRow({ t, me, assignee, project, lead = false }: { t: Task; me: SafeUser; assignee?: string; project?: string; lead?: boolean }) {
   const overdue = t.status !== "done" && t.due_date && t.due_date < isoDay();
-  const canMove = isManager(me) || t.assignee_id === me.id;
+  const canMove = lead || t.assignee_id === me.id;
   return (
     <li className="flex flex-wrap items-center gap-3 px-6 py-3">
       <div className="min-w-0 flex-1">
@@ -193,7 +195,7 @@ export function TaskRow({ t, me, assignee, project }: { t: Task; me: SafeUser; a
       ) : (
         <span className="text-xs font-medium text-ink/55">{TASK_STATUS_LABELS[t.status]}</span>
       )}
-      {isManager(me) && (
+      {lead && (
         <form action={deleteTask}>
           <input type="hidden" name="task_id" value={t.id} />
           <button aria-label="Delete task" className="px-1 text-ink/30 hover:text-rose-600">×</button>
@@ -210,6 +212,7 @@ export async function TeamTasks({ project, me, team }: { project: Project; me: S
     users.find({}),
   ]);
   const name = new Map(people.map((u) => [u.id, u.name]));
+  const lead = await canLead(me, project);
   const open = list.filter((t) => t.status !== "done");
   const done = list.filter((t) => t.status === "done");
   return (
@@ -220,9 +223,9 @@ export async function TeamTasks({ project, me, team }: { project: Project; me: S
       </div>
       <ul className="divide-y divide-black/5">
         {list.length === 0 && <li className="px-6 py-6 text-sm text-ink/45">No tasks yet.</li>}
-        {[...open, ...done].map((t) => <TaskRow key={t.id} t={t} me={me} assignee={t.assignee_id ? name.get(t.assignee_id) : undefined} />)}
+        {[...open, ...done].map((t) => <TaskRow key={t.id} t={t} me={me} lead={lead} assignee={t.assignee_id ? name.get(t.assignee_id) : undefined} />)}
       </ul>
-      {isManager(me) && (
+      {lead && (
         <div className="border-t border-black/5 px-6 py-4">
           <NewTaskForm projectId={project.id} staff={team} deliverables={ds.map((d) => ({ id: d.id, title: d.title }))} />
         </div>

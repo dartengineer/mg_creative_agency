@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { Logo } from "./Logo";
-import { agency, nav, services } from "@/lib/site";
+import { agency as brand, nav, services } from "@/lib/site";
+import { getSettings } from "@/lib/settings";
 
-export function Footer() {
+export async function Footer() {
+  const agency = { ...brand, ...(await getSettings()).agency };
   return (
     <footer className="bg-brand-950 text-white">
       <div className="mx-auto grid max-w-7xl gap-12 px-5 py-16 sm:px-8 md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">

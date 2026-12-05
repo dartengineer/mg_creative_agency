@@ -3,12 +3,13 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Footer } from "@/components/Footer";
 import { PageHero } from "@/components/ui";
-import { agency } from "@/lib/site";
+import { getSettings } from "@/lib/settings";
 import { ContactForm } from "./ContactForm";
 
 export const metadata: Metadata = { title: "Contact" };
 
-export default function ContactPage() {
+export default async function ContactPage() {
+  const { agency } = await getSettings();
   const details = [
     { label: "Email", value: agency.email, href: `mailto:${agency.email}` },
     { label: "Phone / WhatsApp", value: agency.phone, href: `https://wa.me/${agency.whatsapp}` },
