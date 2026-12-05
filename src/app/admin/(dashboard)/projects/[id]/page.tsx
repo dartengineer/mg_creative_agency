@@ -25,7 +25,10 @@ import {
   toggleArchive,
   toggleMilestone,
 } from "@/lib/portal-actions";
-import { ProgressBar, ProjectStatusBadge } from "@/components/StatusBadge";
+import { InvoiceStatusBadge, ProgressBar, ProjectStatusBadge, QuoteStatusBadge } from "@/components/StatusBadge";
+import { INVOICE_KIND_LABELS, billingForProject, isQuoteExpired } from "@/lib/billing";
+import { issueBalanceInvoice } from "@/lib/billing-actions";
+import { naira } from "@/lib/money";
 import { MessageList } from "@/components/Messages";
 import { MessageComposer } from "@/components/MessageComposer";
 import { AutoRefresh } from "@/components/AutoRefresh";
@@ -51,6 +54,8 @@ export default async function AdminProjectPage({ params, searchParams }: PagePro
   await markRead(me.id, project.id);
 
   const manager = isManager(me);
+  // Staff never see agency finance (brief §10); only managers load billing.
+  const fin = manager ? await billingForProject(project.id, false) : null;
   const teamUsers = everyone.filter((u) => team.some((t) => t.user_id === u.id));
   const addable = everyone.filter((u) => isStaff(u) && u.status === "active" && !team.some((t) => t.user_id === u.id));
   const shown = msgs.filter((m) => m.internal === internal);
@@ -165,9 +170,67 @@ export default async function AdminProjectPage({ params, searchParams }: PagePro
             </form>
           </section>
 
-          <section className="rounded-2xl border border-dashed border-black/10 p-5 text-sm text-ink/50">
-            Quotations, invoices & payments (Phase 3) and file uploads, watermarked previews & release (Phase 4) will live on this page.
-          </section>
+          {fin && (
+            <section className="rounded-3xl bg-white ring-1 ring-black/5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/5 px-6 py-4">
+                <h2 className="font-display text-lg font-semibold text-brand-900">Quotes & payments</h2>
+                <div className="flex flex-wrap gap-2">
+                  <Link href={`/admin/projects/${project.id}/quotes/new`} className="rounded-xl bg-brand-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-600">+ Quotation</Link>
+                  <Link href={`/admin/projects/${project.id}/invoices/new`} className="rounded-xl px-3.5 py-2 text-sm font-semibold text-brand-700 ring-1 ring-black/10 hover:bg-brand-50">+ Invoice</Link>
+                </div>
+              </div>
+              <dl className="grid grid-cols-2 gap-px bg-black/5 sm:grid-cols-4">
+                {[
+                  ["Agreed price", fin.summary.contract === null ? "—" : naira(fin.summary.contract)],
+                  ["Invoiced", naira(fin.summary.invoiced)],
+                  ["Paid", naira(fin.summary.paid)],
+                  ["Outstanding", naira(fin.summary.outstanding)],
+                ].map(([k, v]) => (
+                  <div key={k} className="bg-white px-6 py-4">
+                    <dt className="text-xs uppercase tracking-wider text-ink/45">{k}</dt>
+                    <dd className="mt-1 font-display text-lg font-bold text-brand-900">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              {fin.summary.claims > 0 && (
+                <p className="border-t border-amber-100 bg-amber-50 px-6 py-2.5 text-sm font-medium text-amber-800">
+                  {fin.summary.claims} payment notice{fin.summary.claims > 1 ? "s" : ""} from the client waiting to be checked — open the invoice below.
+                </p>
+              )}
+              {fin.accepted && fin.summary.uninvoiced > 0 && (
+                <form action={issueBalanceInvoice} className="flex flex-col gap-3 border-t border-black/5 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <input type="hidden" name="project_id" value={project.id} />
+                  <p className="text-sm text-ink/65">
+                    <b className="text-ink">{naira(fin.summary.uninvoiced)}</b> of the accepted quotation hasn&apos;t been invoiced yet. Issue the balance when the work is ready for delivery.
+                  </p>
+                  <button className="shrink-0 rounded-xl bg-sun-400 px-4 py-2 text-sm font-semibold text-brand-950 hover:bg-sun-300">Issue balance invoice</button>
+                </form>
+              )}
+              <div className="divide-y divide-black/5 border-t border-black/5">
+                {fin.quotes.length === 0 && fin.invoices.length === 0 && (
+                  <p className="px-6 py-6 text-sm text-ink/45">No quotations or invoices yet. Start with a quotation — when the client accepts it, the deposit invoice is created automatically.</p>
+                )}
+                {fin.quotes.map((q) => (
+                  <Link key={q.id} href={`/admin/quotes/${q.id}`} className="flex flex-wrap items-center gap-3 px-6 py-3 hover:bg-brand-50/40">
+                    <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold uppercase text-slate-600">Quote</span>
+                    <span className="font-mono text-sm text-ink/70">{q.reference}{q.version > 1 ? ` v${q.version}` : ""}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm text-ink">{q.title}</span>
+                    <span className="text-sm font-semibold text-ink">{naira(q.total)}</span>
+                    <QuoteStatusBadge status={q.status} expired={isQuoteExpired(q)} />
+                  </Link>
+                ))}
+                {fin.invoices.map((i) => (
+                  <Link key={i.id} href={`/admin/invoices/${i.id}`} className="flex flex-wrap items-center gap-3 px-6 py-3 hover:bg-brand-50/40">
+                    <span className="rounded-md bg-sun-300/40 px-1.5 py-0.5 text-[11px] font-semibold uppercase text-amber-800">{INVOICE_KIND_LABELS[i.kind]}</span>
+                    <span className="font-mono text-sm text-ink/70">{i.reference}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm text-ink">{i.title}</span>
+                    <span className="text-sm font-semibold text-ink">{naira(i.amount)}</span>
+                    <InvoiceStatusBadge status={i.status} />
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
 
         <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">

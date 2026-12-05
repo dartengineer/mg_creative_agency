@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "crypto";
-import { headers } from "next/headers";
+import { siteUrl } from "./site-url";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser, requireManager, requireSuperAdmin, requireUser, startSession } from "./auth";
@@ -30,13 +30,6 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const s = (fd: FormData, k: string, max = 200) => String(fd.get(k) ?? "").trim().slice(0, max);
 const dateOrNull = (v: string) => (DATE_RE.test(v) ? v : null);
-
-async function siteUrl() {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
-}
 
 async function linkFor(token: string) {
   return `${await siteUrl()}/invite/${token}`;

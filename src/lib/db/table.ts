@@ -15,6 +15,11 @@ export type FindOptions<T> = { order?: keyof T & string; desc?: boolean; limit?:
 export interface Table<T extends Row> {
   insert(row: T): Promise<T>;
   update(id: string, patch: Partial<T>): Promise<void>;
+  /**
+   * Conditional update: only rows matching ALL of `where` change. Returns how many
+   * changed — use it to make state transitions (e.g. pending → paid) happen once.
+   */
+  updateWhere(where: Partial<T>, patch: Partial<T>): Promise<number>;
   get(id: string): Promise<T | null>;
   find(where?: Partial<T>, opts?: FindOptions<T>): Promise<T[]>;
   findIn(column: keyof T & string, values: string[], opts?: FindOptions<T>): Promise<T[]>;
@@ -42,6 +47,15 @@ function supabaseTable<T extends Row>(name: string): Table<T> {
     async update(id, patch) {
       const { error } = await client().from(name).update(patch as never).eq("id", id);
       fail(error);
+    },
+    async updateWhere(where, patch) {
+      const { data, error } = await client()
+        .from(name)
+        .update(patch as never)
+        .match(where as Record<string, unknown>)
+        .select("id");
+      fail(error);
+      return data?.length ?? 0;
     },
     async get(id) {
       const { data, error } = await client().from(name).select("*").eq("id", id).maybeSingle();
@@ -105,6 +119,13 @@ function localTable<T extends Row>(name: string): Table<T> {
         Object.assign(row, patch);
       });
     },
+    async updateWhere(where, patch) {
+      return mutate((d) => {
+        const hit = ((d[name] ?? []) as T[]).filter((r) => matches(r, where));
+        for (const r of hit) Object.assign(r, patch);
+        return hit.length;
+      });
+    },
     async get(id) {
       return (await rows()).find((r) => r.id === id) ?? null;
     },
@@ -127,7 +148,7 @@ function missingTable<T extends Row>(): Table<T> {
   const no = (): never => {
     throw new Error("Database not configured: set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, then redeploy.");
   };
-  return { insert: no, update: no, get: no, find: no, findIn: no, remove: no };
+  return { insert: no, update: no, updateWhere: no, get: no, find: no, findIn: no, remove: no };
 }
 
 export function table<T extends Row>(name: string): Table<T> {

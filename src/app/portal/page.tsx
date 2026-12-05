@@ -4,6 +4,8 @@ import { clientGroup, clientStatusLabel, milestones, progressOf, projectsFor, un
 import { getService } from "@/lib/site";
 import { formatDateTime } from "@/lib/format";
 import { ProgressBar, ProjectStatusBadge } from "@/components/StatusBadge";
+import { invoices, isQuoteExpired, outstanding, quotations } from "@/lib/billing";
+import { naira } from "@/lib/money";
 
 const TABS = [
   { id: "active", label: "Active" },
@@ -16,7 +18,14 @@ export default async function PortalHome({ searchParams }: PageProps<"/portal">)
   const me = await requireUser(["client"]);
   const { tab } = await searchParams;
   const all = await projectsFor(me);
-  const [ms, unread] = await Promise.all([milestones.findIn("project_id", all.map((p) => p.id)), unreadCounts(me, all.map((p) => p.id))]);
+  const [ms, unread, myQuotes, myInvoices] = await Promise.all([
+    milestones.findIn("project_id", all.map((p) => p.id)),
+    unreadCounts(me, all.map((p) => p.id)),
+    quotations.find({ client_id: me.id, status: "sent" }),
+    invoices.find({ client_id: me.id }),
+  ]);
+  const toReview = myQuotes.filter((q) => !isQuoteExpired(q));
+  const toPay = myInvoices.filter((i) => outstanding(i) > 0);
 
   const counts = Object.fromEntries(TABS.map((t) => [t.id, all.filter((p) => clientGroup(p) === t.id).length]));
   const active = TABS.find((t) => t.id === tab)?.id ?? (counts.feedback ? "feedback" : "active");
@@ -35,6 +44,27 @@ export default async function PortalHome({ searchParams }: PageProps<"/portal">)
               : "Here's where your projects stand."}
         </p>
       </div>
+
+      {(toReview.length > 0 || toPay.length > 0) && (
+        <ul className="space-y-2">
+          {toReview.map((q) => (
+            <li key={q.id}>
+              <Link href={`/portal/quotes/${q.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-sun-300/25 px-5 py-4 ring-1 ring-sun-400 hover:bg-sun-300/40">
+                <span className="text-sm text-ink"><b>New quotation</b> · {q.title} · {naira(q.total)}</span>
+                <span className="text-sm font-semibold text-brand-700">Review & accept →</span>
+              </Link>
+            </li>
+          ))}
+          {toPay.map((i) => (
+            <li key={i.id}>
+              <Link href={`/portal/invoices/${i.id}`} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-brand-50 px-5 py-4 ring-1 ring-brand-200 hover:bg-brand-100/60">
+                <span className="text-sm text-ink"><b>Invoice {i.reference}</b> · {i.title}</span>
+                <span className="text-sm font-semibold text-brand-700">Pay {naira(outstanding(i))} →</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {all.length > 0 && (
         <nav className="flex gap-2 overflow-x-auto pb-1">

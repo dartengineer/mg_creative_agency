@@ -1,3 +1,11 @@
+import {
+  INVOICE_STATUS_LABELS,
+  PAYMENT_STATUS_LABELS,
+  QUOTE_STATUS_LABELS,
+  type InvoiceStatus,
+  type PaymentStatus,
+  type QuoteStatus,
+} from "@/lib/billing-labels";
 import { STATUS_LABELS, type ApplicationStatus } from "@/lib/internship";
 import { LEAD_STATUS_LABELS, type LeadStatus } from "@/lib/leads";
 
@@ -84,4 +92,39 @@ export function ProgressBar({ value }: { value: number }) {
       <span className="w-9 text-right text-xs font-semibold text-ink/60">{value}%</span>
     </div>
   );
+}
+
+/* ── Billing ── */
+
+const tone = {
+  blue: "bg-brand-50 text-brand-700 ring-brand-200",
+  amber: "bg-amber-50 text-amber-700 ring-amber-200",
+  green: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  red: "bg-rose-50 text-rose-700 ring-rose-200",
+  grey: "bg-slate-100 text-slate-600 ring-slate-200",
+  sky: "bg-sky-50 text-sky-700 ring-sky-200",
+};
+
+function Pill({ t, label }: { t: keyof typeof tone; label: string }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${tone[t]}`}>
+      <span className="size-1.5 rounded-full bg-current opacity-70" />
+      {label}
+    </span>
+  );
+}
+
+const quoteTone: Record<QuoteStatus, keyof typeof tone> = { draft: "grey", sent: "sky", accepted: "green", declined: "red", superseded: "grey", withdrawn: "grey" };
+export function QuoteStatusBadge({ status, expired }: { status: QuoteStatus; expired?: boolean }) {
+  return expired ? <Pill t="red" label="Expired" /> : <Pill t={quoteTone[status]} label={QUOTE_STATUS_LABELS[status]} />;
+}
+
+const invoiceTone: Record<InvoiceStatus, keyof typeof tone> = { unpaid: "amber", part_paid: "sky", paid: "green", void: "grey" };
+export function InvoiceStatusBadge({ status }: { status: InvoiceStatus }) {
+  return <Pill t={invoiceTone[status]} label={INVOICE_STATUS_LABELS[status]} />;
+}
+
+const paymentTone: Record<PaymentStatus, keyof typeof tone> = { pending: "grey", claimed: "amber", success: "green", failed: "red", rejected: "red" };
+export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
+  return <Pill t={paymentTone[status]} label={PAYMENT_STATUS_LABELS[status]} />;
 }

@@ -4,7 +4,9 @@ import { requireUser } from "@/lib/auth";
 import { clientStatusLabel, getProjectFor, markRead, milestones, progressOf, visibleMessages } from "@/lib/projects";
 import { getService } from "@/lib/site";
 import { formatDateTime } from "@/lib/format";
-import { ProgressBar, ProjectStatusBadge } from "@/components/StatusBadge";
+import { InvoiceStatusBadge, ProgressBar, ProjectStatusBadge, QuoteStatusBadge } from "@/components/StatusBadge";
+import { billingForProject, isQuoteExpired, outstanding } from "@/lib/billing";
+import { naira } from "@/lib/money";
 import { MessageList } from "@/components/Messages";
 import { MessageComposer } from "@/components/MessageComposer";
 import { AutoRefresh } from "@/components/AutoRefresh";
@@ -15,7 +17,11 @@ export default async function PortalProject({ params }: PageProps<"/portal/proje
   // getProjectFor enforces that clients only ever load their own projects.
   const project = await getProjectFor(me, id);
   if (!project) notFound();
-  const [ms, msgs] = await Promise.all([milestones.find({ project_id: project.id }, { order: "position" }), visibleMessages(me, project.id)]);
+  const [ms, msgs, fin] = await Promise.all([
+    milestones.find({ project_id: project.id }, { order: "position" }),
+    visibleMessages(me, project.id),
+    billingForProject(project.id, true),
+  ]);
   await markRead(me.id, project.id);
   const nextIndex = ms.findIndex((m) => !m.done);
 
@@ -94,9 +100,68 @@ export default async function PortalProject({ params }: PageProps<"/portal/proje
             </section>
           )}
 
+          <section className="rounded-3xl bg-white p-6 ring-1 ring-black/5">
+            <h2 className="mb-3 font-display text-base font-semibold text-brand-900">Payments & invoices</h2>
+            {fin.quotes.length === 0 && fin.invoices.length === 0 ? (
+              <p className="text-sm text-ink/45">Your quotation and invoices will appear here.</p>
+            ) : (
+              <div className="space-y-4">
+                {fin.summary.contract !== null && (
+                  <dl className="grid grid-cols-3 gap-2 text-center">
+                    {[
+                      ["Total", fin.summary.contract],
+                      ["Paid", fin.summary.paid],
+                      ["Due now", fin.summary.outstanding],
+                    ].map(([k, v]) => (
+                      <div key={k as string} className="rounded-xl bg-slate-50 px-2 py-2.5">
+                        <dt className="text-[11px] uppercase tracking-wider text-ink/45">{k}</dt>
+                        <dd className="mt-0.5 text-sm font-bold text-brand-900">{naira(v as number)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                <ul className="space-y-2">
+                  {fin.quotes
+                    .filter((q) => q.status === "sent" || q.status === "accepted" || q.status === "declined")
+                    .map((q) => {
+                      const expired = isQuoteExpired(q);
+                      const act = q.status === "sent" && !expired;
+                      return (
+                        <li key={q.id}>
+                          <Link href={`/portal/quotes/${q.id}`} className={`flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm ring-1 ${act ? "bg-sun-300/25 ring-sun-400" : "bg-slate-50 ring-black/5"} hover:ring-brand-300`}>
+                            <span className="min-w-0">
+                              <span className="block font-medium text-ink">Quotation {q.reference}</span>
+                              <span className="text-xs text-ink/55">{naira(q.total)}</span>
+                            </span>
+                            {act ? <span className="shrink-0 font-semibold text-brand-700">Review →</span> : <QuoteStatusBadge status={q.status} expired={expired} />}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  {fin.invoices
+                    .filter((i) => i.status !== "void")
+                    .map((i) => {
+                      const due = outstanding(i);
+                      return (
+                        <li key={i.id}>
+                          <Link href={`/portal/invoices/${i.id}`} className={`flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm ring-1 ${due ? "bg-brand-50 ring-brand-200" : "bg-slate-50 ring-black/5"} hover:ring-brand-300`}>
+                            <span className="min-w-0">
+                              <span className="block font-medium text-ink">{i.title}</span>
+                              <span className="text-xs text-ink/55">{i.reference} · {naira(i.amount)}</span>
+                            </span>
+                            {due ? <span className="shrink-0 font-semibold text-brand-700">Pay {naira(due)} →</span> : <InvoiceStatusBadge status={i.status} />}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                </ul>
+              </div>
+            )}
+          </section>
+
           <section className="rounded-3xl border border-dashed border-black/10 p-6">
-            <h2 className="font-display text-base font-semibold text-brand-900">Payments & deliverables</h2>
-            <p className="mt-1 text-sm text-ink/55">Invoices, payments and your files will appear here soon.</p>
+            <h2 className="font-display text-base font-semibold text-brand-900">Deliverables</h2>
+            <p className="mt-1 text-sm text-ink/55">Previews and your final files will appear here.</p>
           </section>
         </aside>
       </div>

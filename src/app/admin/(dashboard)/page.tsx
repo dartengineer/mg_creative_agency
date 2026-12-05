@@ -8,11 +8,15 @@ import { getService } from "@/lib/site";
 import { formatDateTime } from "@/lib/format";
 import { LeadStatusBadge, StatusBadge } from "@/components/StatusBadge";
 import { SetupError } from "@/components/SetupError";
+import { invoices, outstanding, payments } from "@/lib/billing";
+import { naira } from "@/lib/money";
 
 export default async function OverviewPage() {
   const user = await requireStaff();
   if (!isManager(user)) redirect("/admin/projects");
-  const [leadsRes, appsRes] = await Promise.allSettled([leadsDb.list(), db.list()]);
+  const [leadsRes, appsRes, invRes, claimRes] = await Promise.allSettled([leadsDb.list(), db.list(), invoices.find({}), payments.find({ status: "claimed" })]);
+  const owed = invRes.status === "fulfilled" ? invRes.value.reduce((s, i) => s + outstanding(i), 0) : 0;
+  const claims = claimRes.status === "fulfilled" ? claimRes.value.length : 0;
   const leads: Lead[] = leadsRes.status === "fulfilled" ? leadsRes.value : [];
   const apps: Application[] = appsRes.status === "fulfilled" ? appsRes.value : [];
 
@@ -27,6 +31,8 @@ export default async function OverviewPage() {
     { label: "Open pipeline", value: leads.filter((l) => !["won", "lost"].includes(l.status)).length, href: "/admin/leads", tone: "text-brand-900" },
     { label: "Won this month", value: leads.filter((l) => l.status === "won" && new Date(l.updated_at).getTime() >= monthStart).length, href: "/admin/leads?status=won", tone: "text-emerald-600" },
     { label: "New applications", value: apps.filter((a) => a.status === "new").length, href: "/admin/applications?status=new", tone: "text-violet-600" },
+    { label: "Unpaid balances", value: naira(owed), href: "/admin/finance", tone: "text-amber-600" },
+    { label: "Payments to verify", value: claims, href: "/admin/finance", tone: claims ? "text-rose-600" : "text-brand-900" },
   ];
 
   type Activity = { at: string; href: string; title: string; sub: string; badge: React.ReactNode };
@@ -62,7 +68,7 @@ export default async function OverviewPage() {
       {leadsRes.status === "rejected" && <SetupError error={leadsRes.reason} />}
       {appsRes.status === "rejected" && <SetupError error={appsRes.reason} />}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {stats.map((s) => (
           <Link key={s.label} href={s.href} className="rounded-2xl bg-white p-5 ring-1 ring-black/5 transition hover:ring-brand-300">
             <p className="text-xs font-medium uppercase tracking-wider text-ink/45">{s.label}</p>

@@ -10,6 +10,7 @@ const items: { href: string; label: string; exact?: boolean; min: Level }[] = [
   { href: "/admin/leads", label: "Leads", min: "manager" },
   { href: "/admin/clients", label: "Clients", min: "manager" },
   { href: "/admin/projects", label: "Projects", min: "staff" },
+  { href: "/admin/finance", label: "Finance", min: "manager" },
   { href: "/admin/applications", label: "Recruitment", min: "manager" },
   { href: "/admin/team", label: "Team", min: "super" },
 ];

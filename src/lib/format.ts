@@ -19,3 +19,9 @@ export function toLocalInput(iso: string | null | undefined) {
   const d = new Date(new Date(iso).getTime() + 60 * 60 * 1000); // shift to UTC+1
   return d.toISOString().slice(0, 16);
 }
+
+/** Today (+ n days) as YYYY-MM-DD in agency time. */
+export function isoDay(addDays = 0) {
+  const d = new Date(Date.now() + 60 * 60 * 1000 + addDays * 86_400_000);
+  return d.toISOString().slice(0, 10);
+}

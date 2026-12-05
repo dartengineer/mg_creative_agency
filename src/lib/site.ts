@@ -21,6 +21,29 @@ export const agency = {
   ],
 };
 
+/**
+ * Billing settings for quotations, invoices and receipts (brief §7, §20).
+ * CONFIRM every value with the agency before sending real invoices.
+ */
+export const billing = {
+  // CONFIRM: registered business name & address printed on quotes/invoices/receipts
+  legalName: "MG Creative Agency",
+  address: "Lagos, Nigeria",
+  rcNumber: "", // CONFIRM: CAC registration number, if any
+  depositPercent: 50, // standard 50% upfront / 50% balance — can be changed per quotation
+  vatPercent: 0, // CONFIRM: 7.5 if the agency is VAT-registered
+  quoteValidDays: 14,
+  // CONFIRM: bank account for transfers. Leave accountNumber empty to hide the bank-transfer option.
+  bank: { bankName: "", accountName: "MG Creative Agency", accountNumber: "" },
+  // CONFIRM: payment, revision and cancellation terms (brief §20)
+  defaultTerms: [
+    "A 50% deposit is required before work begins; the balance is due before final files are released.",
+    "Final, unwatermarked files are released once the balance has been verified.",
+    "The quoted price covers the revision rounds stated above. Further changes are quoted separately.",
+    "Deposits are non-refundable once work has started.",
+  ].join("\n"),
+};
+
 export const nav = [
   { href: "/work", label: "Work" },
   { href: "/services", label: "Services" },

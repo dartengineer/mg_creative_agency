@@ -28,6 +28,26 @@ Built with Next.js (App Router, TypeScript) + Tailwind CSS, with Supabase (Postg
 | `/admin/account` | Your profile and password |
 | `/login`, `/setup`, `/invite/[token]` | Sign in for everyone (staff → `/admin`, clients → `/portal`); one-time first-admin setup; set password from an invite/reset link |
 | `/portal`, `/portal/projects/[id]`, `/portal/account` | Client portal: projects grouped Active / Awaiting feedback / Completed / Archived, timeline, messages with the team |
+| `/admin/finance` | Finance: received this month, outstanding balances, payment notices to verify, invoices, recent payments, quotes awaiting reply, CSV exports |
+| `/admin/projects/[id]/quotes/new`, `/admin/quotes/[id]` | Build a quotation (scope, deliverables, line items, discount, VAT, deposit %), save as draft, send, revise (v2, v3…), withdraw |
+| `/admin/invoices/[id]` | Invoice: confirm or reject a client's transfer notice, record a payment (transfer/cash/POS), payment history, receipts, void |
+| `/portal/quotes/[id]` | Client reviews a quotation and accepts it (typed name + agreement) or requests changes |
+| `/portal/invoices/[id]` | Client pays with Paystack, or pays by bank transfer and clicks "I have sent the payment" |
+| `/print/quote|invoice|receipt/[id]` | Clean printable documents (Print → Save as PDF) |
+
+### Payment workflow (brief §7)
+
+1. Admin sends a **quotation** from the project page. The client gets a message with a link.
+2. Client **accepts** it → a **deposit invoice** (50% by default; change per quote) is created automatically.
+3. Client pays with **Paystack** — the payment is verified with Paystack on the server (redirect + signed webhook),
+   never trusted from the browser — or by **bank transfer**, then clicks "I have sent the payment". That is only a
+   notification: an admin confirms it on the invoice page after checking the bank account.
+4. When the deposit is confirmed: receipt issued, project moves *Awaiting Deposit → Scheduled*, "Deposit received" milestone ticked.
+5. When the work is ready, admin clicks **Issue balance invoice** → project moves to *Awaiting Balance*. Same payment steps.
+6. Every step is recorded in the project's activity log. Repeated Paystack notifications never double-count a payment.
+
+All amounts are stored in kobo. Bank details, VAT, deposit %, terms and the business details printed on documents
+are in `billing` in **`src/lib/site.ts`** (marked `CONFIRM`). The bank-transfer option is hidden until an account number is set.
 
 ### Roles
 
@@ -59,14 +79,16 @@ Without Supabase configured, applications are saved to `.data/store.json` (dev o
 1. Create a project at supabase.com.
 2. SQL Editor → paste and run `supabase/schema.sql` (safe to re-run; it skips existing tables).
    Already set up earlier? Run only the migrations you haven't run yet, in order:
-   `002_leads.sql` (leads), `003_accounts_projects.sql` (accounts, projects, messages).
+   `002_leads.sql` (leads), `003_accounts_projects.sql` (accounts, projects, messages), `004_billing.sql` (quotes, invoices, payments).
 3. Copy `.env.example` to `.env.local` and fill in:
    - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (Project Settings → API)
    - `ADMIN_PASSWORD` — the one-time setup key for `/setup` (no longer a shared login)
    - `SESSION_SECRET` — 32+ random characters
+   - `PAYSTACK_SECRET_KEY` — optional; `sk_test_…` to test, `sk_live_…` to go live (Paystack → Settings → API Keys & Webhooks).
+     Also set the **webhook URL** there to `https://<your-domain>/api/paystack/webhook`.
 4. Restart `npm run dev`. The "Local dev storage" badge in the admin header disappears once Supabase is in use.
 
-On Vercel, add the same four variables under Project → Settings → Environment Variables.
+On Vercel, add the same variables under Project → Settings → Environment Variables.
 
 ## Editing content
 
@@ -81,9 +103,9 @@ second-preference toggle) are placeholders awaiting the agency's decisions (brie
 ## Not yet built (next steps)
 
 - Confirmation emails + admin notifications for leads and applications (brief §13)
-- Quotations, invoices and Paystack payments (Phase 3)
 - Project file uploads, watermarked previews and release after payment (Phase 4)
 - File uploads on the project brief (currently links only)
 - Emailing invite/reset links and message notifications automatically (needs an email provider)
 - Moving accepted applicants into team/onboarding records
-- Agency email & phone in `src/lib/site.ts` (still `CONFIRM` placeholders)
+- Agency email & phone, bank account, legal name, VAT and payment terms in `src/lib/site.ts` (still `CONFIRM` placeholders)
+- Expenses and revenue reports (Phase 5)
