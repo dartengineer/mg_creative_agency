@@ -69,7 +69,7 @@ export default async function ApplicationDetail({ params }: PageProps<"/admin/ap
           ].map(([k, v]) => (
             <div key={k} className="border-b border-black/5 px-6 py-4 sm:px-8 lg:border-b-0 lg:border-r last:border-r-0">
               <dt className="text-xs uppercase tracking-wider text-ink/45">{k}</dt>
-              <dd className="mt-1 break-words text-sm font-medium text-ink">{v}</dd>
+              <dd className="mt-1 text-sm font-medium text-ink [overflow-wrap:anywhere]">{v}</dd>
             </div>
           ))}
         </dl>
@@ -170,7 +170,7 @@ function Answer({ value }: { value: AnswerValue | undefined }) {
   // Turn links into clickable anchors.
   const parts = value.split(/(\s+)/);
   return (
-    <span className="whitespace-pre-line break-words">
+    <span className="whitespace-pre-line [overflow-wrap:anywhere]">
       {parts.map((p, i) =>
         /^(https?:\/\/|www\.)\S+$|^[\w-]+(\.[\w-]+)+\/\S*$/i.test(p) ? (
           <a key={i} href={/^https?:\/\//i.test(p) ? p : `https://${p}`} target="_blank" rel="noreferrer noopener" className="font-medium text-brand-700 underline underline-offset-2">

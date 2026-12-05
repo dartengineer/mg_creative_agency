@@ -589,9 +589,9 @@ function ReviewBlock({ title, onEdit, children }: { title: string; onEdit: () =>
 function ReviewRow({ label, value }: { label: string; value: AnswerValue | undefined }) {
   const text = Array.isArray(value) ? value.join(", ") : value;
   return (
-    <div className="grid gap-1 px-5 py-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-1 px-5 py-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6">
       <dt className="text-sm text-ink/55">{label}</dt>
-      <dd className="whitespace-pre-line break-words text-sm text-ink/90">{text || <span className="text-ink/35">—</span>}</dd>
+      <dd className="whitespace-pre-line text-sm text-ink/90 [overflow-wrap:anywhere]">{text || <span className="text-ink/35">—</span>}</dd>
     </div>
   );
 }
